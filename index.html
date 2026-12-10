@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.12.1">
+<meta name="version" content="1.13.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -72,7 +72,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><form id="gh-form" autocomplete="off">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.12.1</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.13.0</span></h1>
   <p class="small" style="margin:0">Entra con tu cuenta de GitHub. Necesitas acceso al repositorio de datos <b id="gh-repo"></b> y un token personal.</p>
   <label>Token de GitHub<input type="password" id="gh-token" required placeholder="github_pat_…"></label>
   <label class="row" style="color:var(--ink);font-weight:400"><input type="checkbox" id="gh-keep" style="width:22px;height:22px"> Recordar en este equipo (si no, se olvida al cerrar el navegador)</label>
@@ -89,7 +89,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.12.1</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.13.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -196,6 +196,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
       <label>Supervisor de cabecera<input type="text" id="ct-sup" list="ct-sup-list" autocomplete="off"><span class="hint" id="ct-sup-info"></span><datalist id="ct-sup-list"></datalist></label>
       <label>Potencia del trafo (kVA)<input type="number" id="ct-kva" min="0" step="1"></label>
       <label>Salidas de BT<input type="number" id="ct-sal" min="0" max="24" step="1"></label>
+      <label class="wide">Carpeta de datos en el agente<input type="text" id="ct-dir" list="ct-dir-list" autocomplete="off" placeholder="Vacío = la del número del concentrador"><datalist id="ct-dir-list"></datalist><span class="hint" id="ct-dir-info"></span></label>
       <label class="wide">Ubicación<input type="text" id="ct-ubi"></label>
       <label class="wide">Notas<textarea id="ct-notas"></textarea></label>
     </div>
@@ -412,7 +413,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.12.1</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.13.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1103,7 +1104,7 @@ if (typeof module !== 'undefined') module.exports = { isDataName, sniff, cncFrom
 </script>
 <script>
 {
-const APP_VERSION = '1.12.1';
+const APP_VERSION = '1.13.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1400,7 +1401,7 @@ function mergeCentros(obj, origen) {
   let n = 0;
   for (const c of list) {
     if (!c || !c.cnc) continue;
-    const x = { id: c.id || 'ct_' + Math.random().toString(36).slice(2, 9), nombre: String(c.nombre || c.cnc), codigo: c.codigo || '', cnc: String(c.cnc).toUpperCase(), sup: c.sup || '', kva: c.kva || '', salidas: c.salidas || '', ubicacion: c.ubicacion || '', notas: c.notas || '', resumen: c.resumen || null };
+    const x = { id: c.id || 'ct_' + Math.random().toString(36).slice(2, 9), nombre: String(c.nombre || c.cnc), codigo: c.codigo || '', cnc: String(c.cnc).toUpperCase(), sup: c.sup || '', kva: c.kva || '', salidas: c.salidas || '', ubicacion: c.ubicacion || '', notas: c.notas || '', carpeta: c.carpeta || '', resumen: c.resumen || null };
     const i = centros.findIndex(y => y.id === x.id || y.cnc === x.cnc);
     if (i >= 0) centros[i] = Object.assign({}, centros[i], x, { resumen: centros[i].resumen || x.resumen }); else centros.push(x);
     n++;
@@ -1410,6 +1411,9 @@ function mergeCentros(obj, origen) {
 }
 function noteKnown(g) { for (const c of g.list) knownCncs.set(c.cnc, c); renderCentros(); }
 function ctStatus(c) {
+  const d = agDir(c.carpeta || c.cnc);
+  if (d) return `Agente: <code>${esc(d.cnc)}</code> · ${d.archivos} archivos`;
+  if (AG.ok) return `<span class="warn-t">No existe la carpeta «${esc(c.carpeta || c.cnc)}» en el agente</span>`;
   const k = knownCncs.get(c.cnc);
   return k ? `${k.files.length} archivos · ${fmtDay(k.first)} – ${fmtDay(k.last)}` : '<span class="mute">sin datos en la carpeta abierta</span>';
 }
@@ -1422,13 +1426,14 @@ function renderCentros() {
       <td>${esc(c.cnc)}${dupl(c.cnc) ? '<br><span class="warn-t">asignado a más de un centro</span>' : ''}</td><td>${c.sup ? esc(c.sup) : '<span class="mute">automático</span>'}</td>
       <td class="n">${esc(c.kva || '—')}</td><td class="n">${esc(c.salidas || '—')}</td><td class="small">${ctStatus(c)}</td>
       <td class="small">${c.resumen ? `${esc(c.resumen.fecha)} · ${c.resumen.contadores} contadores · desequilibrio ${f1(c.resumen.desequilibrio)} %` : '<span class="mute">—</span>'}</td>
-      <td><div class="acts">${knownCncs.has(c.cnc) || ftpList ? `<button type="button" data-ctload="${esc(c.cnc)}">Cargar datos</button>` : ''}<button type="button" data-ctedit="${esc(c.id)}">Editar</button><button type="button" data-ctdel="${esc(c.id)}">${ctDel === c.id ? 'Confirmar borrado' : 'Borrar'}</button></div></td></tr>`).join('') + '</tbody></table></div>'
+      <td><div class="acts">${agDir(c.carpeta || c.cnc) || knownCncs.has(c.cnc) || ftpList ? `<button type="button" data-ctload="${esc(c.cnc)}">Cargar datos</button>` : ''}<button type="button" data-ctedit="${esc(c.id)}">Editar</button><button type="button" data-ctdel="${esc(c.id)}">${ctDel === c.id ? 'Confirmar borrado' : 'Borrar'}</button></div></td></tr>`).join('') + '</tbody></table></div>'
     : '<p class="note">Todavía no hay centros. Pulsa «Nuevo centro», o abre la carpeta de datos en «Cargar datos» y crea los centros desde la lista de concentradores encontrados.</p>';
   const libres = [...knownCncs.keys()].filter(k => !ctOf(k)).sort();
   if (libres.length) h += `<h3 style="margin:22px 0 8px">Concentradores sin centro asignado (${libres.length})</h3><div class="scroll"><table class="stack"><thead><tr><th>Concentrador</th><th>Datos</th><th></th></tr></thead><tbody>` +
     libres.map(k => { const x = knownCncs.get(k); return `<tr><td><b>${esc(k)}</b></td><td class="small">${x.files.length} archivos · ${fmtDay(x.first)} – ${fmtDay(x.last)}</td><td><button type="button" data-ctnew="${esc(k)}">Crear centro</button></td></tr>`; }).join('') + '</tbody></table></div>';
   out.innerHTML = h;
   $('#ct-cnc-list').innerHTML = [...new Set([...knownCncs.keys(), ...centros.map(c => c.cnc)])].sort().map(k => `<option value="${esc(k)}">`).join('');
+  if (typeof renderAgent === 'function' && $('#ag-body')) renderAgent();
 }
 function supSuggestions(cnc) {
   // Candidatos con los datos cargados de ese concentrador (tabla de contadores, topología, tensiones)
@@ -1441,11 +1446,18 @@ function openCtForm(c) {
   ctEdit = c ? c.id : null;
   $('#ct-form-t').textContent = c ? 'Editar centro' : 'Nuevo centro';
   $('#ct-nombre').value = c?.nombre || ''; $('#ct-codigo').value = c?.codigo || ''; $('#ct-cnc').value = c?.cnc || '';
-  $('#ct-sup').value = c?.sup || ''; $('#ct-kva').value = c?.kva || ''; $('#ct-sal').value = c?.salidas || '';
+  $('#ct-sup').value = c?.sup || ''; $('#ct-kva').value = c?.kva || ''; $('#ct-sal').value = c?.salidas || ''; $('#ct-dir').value = c?.carpeta || '';
   $('#ct-ubi').value = c?.ubicacion || ''; $('#ct-notas').value = c?.notas || ''; $('#ct-err').textContent = '';
   $('#ct-form').hidden = false; ctFormInfo(); $('#ct-nombre').focus();
 }
+function ctDirInfo() {
+  const v = $('#ct-dir').value.trim(), cnc = $('#ct-cnc').value.trim().toUpperCase(), d = agDir(v || cnc);
+  $('#ct-dir-list').innerHTML = agDirs().map(x => `<option value="${esc(x.cnc)}">${x.archivos} archivos</option>`).join('');
+  $('#ct-dir-info').textContent = !AG.ok ? 'Vincula el agente en «3. Cargar datos» para ver sus carpetas.' : d ? `${d.archivos} archivos en «${d.cnc}»${v ? '' : ' (la del número del concentrador)'}.` : `No existe «${v || cnc}» en la carpeta del agente.`;
+  $('#ct-dir-info').className = 'hint' + (AG.ok && !d ? ' warn-t' : '');
+}
 function ctFormInfo() {
+  ctDirInfo();
   const cnc = $('#ct-cnc').value.trim().toUpperCase(), k = knownCncs.get(cnc), other = ctOf(cnc);
   $('#ct-cnc-info').textContent = k ? `${k.files.length} archivos en la carpeta (${fmtDay(k.first)} – ${fmtDay(k.last)})` : cnc ? 'No está en la carpeta abierta ahora mismo.' : '';
   if (other && other.id !== ctEdit) $('#ct-cnc-info').textContent += ` Ya está asignado a «${other.nombre}».`;
@@ -1456,6 +1468,7 @@ function ctFormInfo() {
 $('#ct-new').onclick = () => { if (!RO) openCtForm(null); };
 $('#ct-cancel').onclick = () => { $('#ct-form').hidden = true; };
 $('#ct-cnc').oninput = ctFormInfo;
+$('#ct-dir').oninput = ctDirInfo;
 $('#ct-detect').onclick = () => {
   const cnc = $('#ct-cnc').value.trim().toUpperCase(), sug = supSuggestions(cnc);
   if (sug.length) { $('#ct-sup').value = sug[0]; ctFormInfo(); }
@@ -1464,7 +1477,7 @@ $('#ct-detect').onclick = () => {
 $('#ct-form').onsubmit = e => {
   e.preventDefault();
   if (RO) return;
-  const x = { nombre: $('#ct-nombre').value.trim(), codigo: $('#ct-codigo').value.trim(), cnc: $('#ct-cnc').value.trim().toUpperCase(), sup: $('#ct-sup').value.trim().toUpperCase(), kva: $('#ct-kva').value.trim(), salidas: $('#ct-sal').value.trim(), ubicacion: $('#ct-ubi').value.trim(), notas: $('#ct-notas').value.trim() };
+  const x = { nombre: $('#ct-nombre').value.trim(), codigo: $('#ct-codigo').value.trim(), cnc: $('#ct-cnc').value.trim().toUpperCase(), sup: $('#ct-sup').value.trim().toUpperCase(), kva: $('#ct-kva').value.trim(), salidas: $('#ct-sal').value.trim(), ubicacion: $('#ct-ubi').value.trim(), notas: $('#ct-notas').value.trim(), carpeta: $('#ct-dir').value.trim() };
   if (!x.nombre || !x.cnc) { $('#ct-err').textContent = 'Faltan el nombre y el concentrador.'; return; }
   const other = ctOf(x.cnc);
   if (other && other.id !== ctEdit) { $('#ct-err').textContent = `El concentrador ${x.cnc} ya es de «${other.nombre}».`; return; }
@@ -1484,7 +1497,8 @@ $('#ct-out').addEventListener('click', e => {
   } else if (b.dataset.ctload) {
     const cnc = b.dataset.ctload;
     location.hash = 'datos';
-    if (pendingItems && knownCncs.has(cnc)) chooseCnc(pendingItems, cnc);
+    if (agDir(carpetaDe(cnc))) loadFromAgent(cnc);
+    else if (pendingItems && knownCncs.has(cnc)) chooseCnc(pendingItems, cnc);
     else if (desk && knownCncs.has(cnc)) (async () => { const root = await localRoot(ftpCfg()); await loadLocalCnc(`${root}/${cnc}`, cnc, 0, `${root}/_comunes`); })().catch(ftpErr);
     else if (ftpList) ftpDownload(cnc);
     else $('#prog').textContent = 'Abre primero la carpeta de datos con «Elegir carpeta».';
@@ -1580,7 +1594,7 @@ const ACTS = {
   salidas: () => RO ? [['Ver salidas', 'go-salidas']] : [['Ir a Salidas BT', 'go-salidas'], ...(topo && topo.mapped ? [['Crear salidas desde la topología', 'sal-topo']] : [])]
 };
 const ACTIONS = {
-  'pick-dir': () => { if (AG.ok && cfg.cnc && (AG.info.concentradores || []).some(c => c.cnc === cfg.cnc)) return loadFromAgent(cfg.cnc); reloadCnc = cfg.cnc || ''; $('#f-dir').click(); },
+  'pick-dir': () => { if (cfg.cnc && agDir(carpetaDe(cfg.cnc))) return loadFromAgent(cfg.cnc); reloadCnc = cfg.cnc || ''; $('#f-dir').click(); },
   'pick-files': () => $('#f-files').click(),
   'add-files': () => { if (!cfg.cnc) { $('#f-files').click(); return; } $('#f-add').click(); },
   'local-dir': () => { location.hash = 'datos'; $('#ftp-box').open = true; localDirList(); },
@@ -1610,7 +1624,7 @@ async function agCheck(quiet) {
   if (!AG.clave) { AG.ok = false; renderAgent(); return false; }
   try { AG.info = await (await ag('/api/info', 'GET', 4000)).json(); AG.ok = true; AG.err = ''; }
   catch (e) { AG.ok = false; AG.err = e.message; }
-  renderAgent(); if (!quiet) renderChecklist();
+  renderAgent(); renderCentros(); if (!quiet) renderChecklist();
   return AG.ok;
 }
 const fmtIso = s => { if (!s) return '—'; const d = String(s).replace('T', ' '); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 16)}`; };
@@ -1633,12 +1647,29 @@ function renderAgent() {
   }
   const i = AG.info, e = i.estado || {}, run = i.tarea && i.tarea.estado === 'en_curso';
   st.innerHTML = `<span class="st ok">Conectado</span> <span class="small mute">${esc(i.equipo || '')} · servicio v${esc(i.version_servicio)} · agente v${esc(i.version_agente || '?')}</span>`;
-  const cnc = cfg.cnc && (i.concentradores || []).some(c => c.cnc === cfg.cnc) ? cfg.cnc : '';
+  const cnc = cfg.cnc && agDir(carpetaDe(cfg.cnc)) ? cfg.cnc : '';
+  const filas = centros.slice().sort((x, y) => x.nombre.localeCompare(y.nombre)).map(c => {
+    const d = agDir(c.carpeta || c.cnc);
+    return `<tr><td><b>${esc(c.nombre)}</b>${c.codigo ? `<br><span class="small mute">${esc(c.codigo)}</span>` : ''}</td><td>${esc(c.cnc)}</td>
+      <td>${d ? `<code>${esc(d.cnc)}</code>` : `<span class="warn-t">no existe «${esc(c.carpeta || c.cnc)}»</span>`}${c.carpeta ? '' : ' <span class="small mute">(automática)</span>'}</td>
+      <td class="n">${d ? d.archivos : '—'}</td><td class="small">${d && d.ultima ? fmtIso(d.ultima) : '—'}</td>
+      <td><div class="acts">${d ? `<button type="button" class="${c.cnc === cfg.cnc ? '' : 'pri'}" data-agct="${esc(c.cnc)}">${c.cnc === cfg.cnc ? 'Volver a cargar' : 'Cargar'}</button><button type="button" data-agopen="${esc(d.cnc)}">Abrir carpeta</button>` : RO ? '' : `<button type="button" data-ctedit="${esc(c.id)}" data-goct="1">Asignar carpeta</button>`}</div></td></tr>`;
+  }).join('');
+  const sinCentro = agDirs().filter(d => !centros.some(c => (c.carpeta || c.cnc).toLowerCase() === d.cnc.toLowerCase()));
   $('#ag-body').innerHTML = `<p class="small" style="margin:6px 0">Carpeta de descargas: <code>${esc(i.carpeta)}</code> · ${(i.concentradores || []).length} concentradores<br>
-    Última descarga: <b>${fmtIso(e.ultima_ejecucion)}</b> · ${esc(e.resultado || '—')}${e.nuevos !== undefined ? ` · ${e.nuevos} archivos nuevos` : ''}${e.errores && e.errores.length ? ` · <span class="warn-t">${e.errores.length} errores</span>` : ''}${run ? ' · <b>descarga en curso…</b>' : ''}</p>
-    <div class="acts"><button type="button" class="pri" data-act="agent-update" ${run ? 'disabled' : ''}>Actualizar descargas ahora</button><button type="button" data-act="agent-open">Abrir carpeta de descargas</button>${cnc ? `<button type="button" data-act="agent-open-ct">Abrir carpeta de ${esc(cncLabel())}</button><button type="button" data-act="agent-load">Volver a cargar ${esc(cncLabel())}</button>` : ''}<button type="button" data-act="agent-list">Elegir centro del agente</button><button type="button" id="ag-unlink">Desvincular</button></div>`;
+    Última descarga: <b>${fmtIso(e.ultima_ejecucion)}</b> · ${esc(e.resultado || '—')}${e.nuevos !== undefined ? ` · ${e.nuevos} archivos nuevos` : ''}${e.errores && e.errores.length ? ` · <span class="warn-t">${e.errores.length} ${e.errores.length === 1 ? 'error' : 'errores'}</span>` : ''}${run ? ' · <b>descarga en curso…</b>' : ''}</p>
+    <div class="acts"><button type="button" class="pri" data-act="agent-update" ${run ? 'disabled' : ''}>Actualizar descargas ahora</button><button type="button" data-act="agent-open">Abrir carpeta de descargas</button>${cnc ? `<button type="button" data-act="agent-open-ct">Abrir carpeta de ${esc(cncLabel())}</button><button type="button" data-act="agent-load">Volver a cargar ${esc(cncLabel())}</button>` : ''}<button type="button" data-act="agent-list">Elegir centro del agente</button><button type="button" id="ag-unlink">Desvincular</button></div>
+    <h3 style="margin:16px 0 6px;font-size:16px">Tus centros y su carpeta</h3>` +
+    (centros.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th>Concentrador</th><th>Carpeta en el agente</th><th class="n">Archivos</th><th>Último archivo</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p class="small mute">Todavía no hay centros: créalos en «2. Centros».</p>') +
+    (sinCentro.length ? `<p class="small mute" style="margin:8px 0 0">Carpetas del agente sin centro asignado: ${sinCentro.map(d => `<code>${esc(d.cnc)}</code>`).join(' ')}${RO ? '' : ' · créalos en «2. Centros»'}.</p>` : '');
   $('#ag-unlink').onclick = agUnlink;
 }
+$('#ag-box').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.agct) loadFromAgent(b.dataset.agct);
+  else if (b.dataset.agopen) ag('/api/abrir?cnc=' + encodeURIComponent(b.dataset.agopen), 'POST').catch(er => flash(er.message, true));
+  else if (b.dataset.goct) { location.hash = 'centros'; openCtForm(centros.find(c => c.id === b.dataset.ctedit)); setTimeout(() => $('#ct-dir').focus(), 50); }
+});
 function agUnlink() { AG.clave = ''; AG.ok = false; AG.info = null; agSave(); renderAgent(); renderChecklist(); }
 async function agentList() {
   if (!(await agCheck(true))) { location.hash = 'datos'; return; }
@@ -1650,11 +1681,20 @@ async function agentList() {
   renderCtPick({ list: list.sort((x, y) => x.cnc.localeCompare(y.cnc)), loose: [] }, 'agente');
   $('#ct-pick').scrollIntoView({ block: 'start' });
 }
-async function loadFromAgent(cnc) {
-  if (!job.active) job.start(`Cargando ${cnc} desde el agente`);
+// Carpeta del agente de cada centro: la indicada en «2. Centros» o, si no, la del número de concentrador
+const carpetaDe = cnc => { const c = ctOf(cnc); return (c && c.carpeta) || cnc; };
+const agDirs = () => AG.ok && AG.info ? (AG.info.concentradores || []) : [];
+const agDir = name => agDirs().find(d => d.cnc.toLowerCase() === String(name || '').toLowerCase());
+async function loadFromAgent(cnc, carpeta) {
+  carpeta = (agDir(carpeta || carpetaDe(cnc)) || {}).cnc || carpeta || carpetaDe(cnc);
+  const ct = ctOf(cnc);
+  if (!job.active) job.start(`Cargando ${ct ? ct.nombre + ' · ' : ''}${cnc} desde la carpeta «${carpeta}»`);
   try {
-    const j = await (await ag('/api/archivos?cnc=' + encodeURIComponent(cnc))).json();
-    const mk = (f, pre) => ({ name: pre + f.nombre, text: async () => bytesToText(new Uint8Array(await (await ag(`/api/archivo?cnc=${encodeURIComponent(pre ? '_comunes' : cnc)}&nombre=${encodeURIComponent(f.nombre)}`, 'GET', 60000)).arrayBuffer())) });
+    let j;
+    try { j = await (await ag('/api/archivos?cnc=' + encodeURIComponent(carpeta))).json(); }
+    catch (e) { throw new Error(`No encuentro la carpeta «${carpeta}» en el agente (${AG.info ? AG.info.carpeta : ''}). Revisa la carpeta del centro en «2. Centros».`); }
+    if (!j.archivos.length) throw new Error(`La carpeta «${carpeta}» está vacía.`);
+    const mk = (f, pre) => ({ name: pre + f.nombre, text: async () => bytesToText(new Uint8Array(await (await ag(`/api/archivo?cnc=${encodeURIComponent(pre ? '_comunes' : carpeta)}&nombre=${encodeURIComponent(f.nombre)}`, 'GET', 60000)).arrayBuffer())) });
     const items = j.archivos.map(f => mk(f, '')).concat((j.comunes || []).map(f => mk(f, '_comunes/')));
     // los archivos sin el número delante (tablas, etc.) se tratan como del centro
     items.forEach(it => { if (!cncFromName(it.name)) it.name = it.name.replace(/(^|\/)([^/]+)$/, `$1${cnc}__$2`); });
@@ -1689,7 +1729,7 @@ async function agentUpdate() {
     if (t.estado === 'error') job.carry.push('<span class="w">El agente terminó con error: revisa <code>_estado\\descargas.log</code> con «Abrir carpeta de descargas».</span>');
     job.step('rev', 'done');
     renderAgent();
-    if (cfg.cnc && (AG.info.concentradores || []).some(c => c.cnc === cfg.cnc)) {
+    if (cfg.cnc && agDir(carpetaDe(cfg.cnc))) {
       job.step('carga', 'run'); job.active = false; // la carga sigue en el mismo panel
       job.active = true; await loadFromAgent(cfg.cnc);
     } else {
@@ -1701,7 +1741,7 @@ async function agentUpdate() {
 Object.assign(ACTIONS, {
   'agent-update': agentUpdate,
   'agent-open': () => ag('/api/abrir', 'POST').catch(e => flash(e.message, true)),
-  'agent-open-ct': () => ag('/api/abrir?cnc=' + encodeURIComponent(cfg.cnc), 'POST').catch(e => flash(e.message, true)),
+  'agent-open-ct': () => ag('/api/abrir?cnc=' + encodeURIComponent((agDir(carpetaDe(cfg.cnc)) || {}).cnc || carpetaDe(cfg.cnc)), 'POST').catch(e => flash(e.message, true)),
   'agent-load': () => loadFromAgent(cfg.cnc),
   'agent-list': agentList
 });

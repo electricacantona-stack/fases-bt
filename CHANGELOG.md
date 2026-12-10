@@ -5,6 +5,11 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.13.0 — 2026-12-10
+- Cada centro tiene su «Carpeta de datos en el agente» (en «2. Centros»), con la lista de carpetas del agente y aviso si no existe. Vacío = la carpeta con el número del concentrador.
+- En «3. Cargar datos», el recuadro del agente muestra «Tus centros y su carpeta»: archivos, último archivo y botones «Cargar», «Abrir carpeta» o «Asignar carpeta».
+- «Cargar datos» de «2. Centros», «Abrir carpeta del centro», «Volver a cargar» y la carga tras «Actualizar descargas ahora» usan la carpeta del centro.
+
 ### v1.12.1 — 2026-12-10
 - Si la descarga del FTP falla, el paso se marca en rojo («falló») en lugar de quedarse girando, y no se muestra «0 archivos leídos».
 - Singular correcto en el número de errores.
@@ -48,6 +53,11 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ### v1.4.0 — 2026-12-10
 - Detección automática del supervisor (tabla de contadores, topología y corrientes).
+
+### v1.3.1 — 2026-12-10
+- Reintentos del listado (15 y 45 s) si el servidor no responde; los avisos de curl ya no cortan el script en PowerShell 5.1.
+- Descarga en tandas de 20 archivos con pausa de 2 s (configurable con "lote" y "pausa_segundos"); si una tanda se corta, espera 30 s y la repite.
+- Mensaje claro si ya hay otra descarga en curso.
 
 ### v1.3.0 — 2026-12-10
 - Tabla de contadores: relación MAC–contador, estado y % de comunicación.
