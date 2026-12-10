@@ -5,6 +5,11 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.16.0 — 2026-12-10
+- Barra «Centro» fija bajo las pestañas en 3. Cargar datos, 4. Fases, 5. Energía, 6. Equilibrado, 7. Salidas BT y 8. Topología PRIME: selector con todos los centros y botones ◀ ▶ para verlos uno a uno, sin salir de la pestaña.
+- Cada centro cargado queda en memoria: volver a él es inmediato, con sus fases, salidas, energía y topología. El selector indica qué centro está abierto, cuáles están en memoria, sin cargar o sin carpeta.
+- «Cargar todos los centros» lee de una vez todos los que tienen carpeta (del PC o del agente).
+
 ### v1.15.0 — 2026-12-10
 - Botón «Seleccionar carpeta» en cada centro («3. Cargar datos» → «Tus centros y su carpeta» y «2. Centros»): eliges una vez la carpeta del centro en tu PC y Chrome/Edge la recuerda; después «Cargar» la lee sin volver a pedirla. Botones «Cambiar carpeta» y «Olvidar».
 - La carpeta solo se guarda si tiene archivos de ese concentrador; si es de otro, avisa de cuál es.

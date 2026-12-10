@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.15.0">
+<meta name="version" content="1.16.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -57,6 +57,10 @@ select,input[type=text],input[type=number]{min-height:44px;padding:0 10px;border
 .tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .tabs .wrap{display:flex;gap:2px;overflow-x:auto}
 .tabs a{flex:none;padding:12px 16px;color:var(--mute);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
+.ctbar{border-top:1px solid var(--line);background:var(--panel2)}
+.ctbar .wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.ctbar select{min-width:min(340px,60vw);font-weight:600}
+.ctbar button{min-height:36px;padding:0 12px}
 .tabs a[aria-current=page]{color:var(--ink);border-color:var(--red)}
 .acct{background:var(--ink);color:var(--bg);font-size:14px;padding:6px max(4vw,16px)}.acct .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
 .acct button{min-height:34px;padding:0 10px;font-size:14px;background:transparent;color:var(--bg);border-color:var(--bg)}#srv-msg{margin-right:auto}
@@ -72,7 +76,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><form id="gh-form" autocomplete="off">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.15.0</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.16.0</span></h1>
   <p class="small" style="margin:0">Entra con tu cuenta de GitHub. Necesitas acceso al repositorio de datos <b id="gh-repo"></b> y un token personal.</p>
   <label>Token de GitHub<input type="password" id="gh-token" required placeholder="github_pat_…"></label>
   <label class="row" style="color:var(--ink);font-weight:400"><input type="checkbox" id="gh-keep" style="width:22px;height:22px"> Recordar en este equipo (si no, se olvida al cerrar el navegador)</label>
@@ -89,7 +93,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.15.0</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.16.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -107,7 +111,15 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 
 <nav class="tabs" aria-label="Secciones"><div class="wrap">
   <a href="#guia">1. Qué pedir</a><a href="#centros">2. Centros</a><a href="#datos">3. Cargar datos</a><a href="#fases">4. Fases</a><a href="#energia">5. Energía</a><a href="#equilibrado">6. Equilibrado</a><a href="#salidas">7. Salidas BT</a><a href="#topologia">8. Topología PRIME</a><a href="#usuarios" id="nav-usuarios" hidden>Usuarios</a>
-</div></nav>
+</div>
+<div class="ctbar" id="ctbar" hidden><div class="wrap">
+  <span class="small mute">Centro</span>
+  <button type="button" id="cb-prev" aria-label="Centro anterior">◀</button>
+  <select id="cb-sel" aria-label="Centro que se muestra"></select>
+  <button type="button" id="cb-next" aria-label="Centro siguiente">▶</button>
+  <span class="small" id="cb-info"></span>
+  <button type="button" id="cb-all">Cargar todos los centros</button>
+</div></div></nav>
 
 <style>
 .view{display:none}.view.on{display:block}
@@ -426,7 +438,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.15.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.16.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1230,7 +1242,7 @@ if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName,
 </script>
 <script>
 {
-const APP_VERSION = '1.15.0';
+const APP_VERSION = '1.16.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1285,7 +1297,11 @@ function route() {
   const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'guia';
   VIEWS.forEach(x => $('#v-' + x).classList.toggle('on', x === v));
   document.querySelectorAll('.tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const bar = document.getElementById('ctbar');
+  if (bar) { bar.hidden = !CT_VIEWS.includes(v); if (!bar.hidden && typeof renderCtBar === 'function') renderCtBar(); }
 }
+// Pestañas 3 a 8: se ven por centro, con el selector de centro de la barra
+const CT_VIEWS = ['datos', 'fases', 'energia', 'equilibrado', 'salidas', 'topologia'];
 addEventListener('hashchange', route);
 
 // ---- Lectura de archivos ----
@@ -1415,6 +1431,7 @@ async function loadItems(items, cnc) {
   const days = +$('#o-days').value || 0;
   const names = new Set(filterRecent(items.map(i => i.name), days));
   items = items.filter(i => names.has(i.name));
+  guardarMemoria(); // el centro que estaba abierto queda en memoria
   sampleTruth = null;
   const zips = items.filter(i => /\.zip$/i.test(i.name));
   if (!job.active) job.start(`Leyendo la carpeta${cnc ? ' · ' + cnc : ''}`);
@@ -1483,6 +1500,7 @@ function afterLoad(cfgFile, cncHint) {
   if (ds.meters.size && (cfg.sup && ds.meters.has(cfg.sup) || cfgFile)) run();
   else { res = null; renderTopo(); renderCarga(); renderChecklist(); renderEnergia(); lockRO(); }
   renderAgent();
+  guardarMemoria();
 }
 function rebuild() {
   cfg.bucket = +$('#o-bucket').value || 15;
@@ -1908,6 +1926,75 @@ $('#mc-box').addEventListener('click', e => {
   else if (b.dataset.mcforget) fhDel(b.dataset.mcforget).then(() => { renderMisCentros(); renderCentros(); });
   else if (b.dataset.agopen) ag('/api/abrir?cnc=' + encodeURIComponent(b.dataset.agopen), 'POST').catch(er => flash(er.message, true));
 });
+// ---- Un centro cada vez, con memoria de los ya cargados (v1.16.0) ----
+// Al cambiar de centro se guardan sus datos en memoria; volver a él es inmediato y no relee la carpeta.
+const memoria = new Map(); // cnc → { parsed, ds, res, topo, cfg, sampleTruth, undoSal, t }
+function guardarMemoria() {
+  if (!cfg.cnc || !parsed.length) return;
+  memoria.set(cfg.cnc, { parsed, ds, res, topo, cfg, sampleTruth, undoSal, t: Date.now() });
+  renderCtBar();
+}
+function restaurar(cnc) {
+  const m = memoria.get(cnc); if (!m) return false;
+  guardarMemoria();
+  ({ parsed, ds, res, topo, cfg, sampleTruth, undoSal } = m);
+  enCache = null;
+  $('#o-bucket').value = String(cfg.bucket || 15); $('#o-mode').value = cfg.mode || 'auto';
+  MK.forEach(k => $('#m-' + k).checked = cfg.methods?.[k] !== false);
+  const list = [...new Set(parsed.flatMap(p => p.cncs))];
+  if (!list.includes(cnc)) list.push(cnc);
+  $('#o-cnc').innerHTML = list.map(c => `<option>${esc(c)}</option>`).join(''); $('#o-cnc').value = cnc;
+  applyCentro();
+  $('#b-run').disabled = !ds || !(ds.meters.size || topo.nodes.size);
+  $('#s-cnc').textContent = cncLabel(); $('#s-sup').textContent = cfg.sup || '—';
+  renderFiles(); renderAll(); lockRO(); renderCentros();
+  $('#prog').textContent = `${parsed.length} archivos en memoria de ${cncLabel()}.`;
+  renderCtBar();
+  return true;
+}
+const puedeCargar = ct => (FH.names[ct.id] && !FH.names[ct.id].sesion) || (agDir(carpetaDe(ct.cnc)) || {}).archivos > 0;
+async function verCentro(cnc) {
+  if (!cnc || cnc === cfg.cnc) return;
+  guardarMemoria();
+  if (restaurar(cnc)) return;
+  const ct = ctOf(cnc); if (!ct) return;
+  const vista = location.hash;
+  if (!puedeCargar(ct)) { location.hash = 'datos'; flash(`${ct.nombre} no tiene carpeta: pulsa «Seleccionar carpeta» en «Tus centros y su carpeta».`, true); renderCtBar(); return; }
+  if (FH.names[ct.id] && !FH.names[ct.id].sesion) await loadFromHandle(ct); else await loadFromAgent(ct.cnc);
+  if (vista && vista !== location.hash) location.hash = vista; // sigue en la misma pestaña
+  renderCtBar();
+}
+function ctBarList() {
+  const l = centros.slice().sort((x, y) => x.nombre.localeCompare(y.nombre)).map(c => ({ cnc: c.cnc, nombre: c.nombre, ct: c }));
+  if (cfg.cnc && !l.some(x => x.cnc === cfg.cnc)) l.unshift({ cnc: cfg.cnc, nombre: cfg.cnc, ct: null });
+  for (const k of memoria.keys()) if (!l.some(x => x.cnc === k)) l.push({ cnc: k, nombre: k, ct: null });
+  return l;
+}
+function renderCtBar() {
+  const sel = $('#cb-sel'); if (!sel) return;
+  const l = ctBarList();
+  if (!l.length) { sel.innerHTML = '<option value="">Ningún centro: créalos en «2. Centros»</option>'; $('#cb-info').textContent = ''; $('#cb-prev').disabled = $('#cb-next').disabled = $('#cb-all').disabled = true; return; }
+  sel.innerHTML = (cfg.cnc ? '' : '<option value="">Elige un centro…</option>') + l.map(x => {
+    const est = x.cnc === cfg.cnc ? '● abierto' : memoria.has(x.cnc) ? '✓ en memoria' : x.ct && puedeCargar(x.ct) ? 'sin cargar' : 'sin carpeta';
+    return `<option value="${esc(x.cnc)}">${esc(x.nombre)}${x.nombre !== x.cnc ? ' · ' + esc(x.cnc) : ''} — ${est}</option>`;
+  }).join('');
+  sel.value = cfg.cnc || '';
+  const i = l.findIndex(x => x.cnc === cfg.cnc);
+  $('#cb-prev').disabled = l.length < 2; $('#cb-next').disabled = l.length < 2;
+  $('#cb-info').textContent = `${i >= 0 ? i + 1 : '—'} de ${l.length}${memoria.size ? ` · ${memoria.size} en memoria` : ''}`;
+  $('#cb-all').disabled = !l.some(x => x.ct && !memoria.has(x.cnc) && puedeCargar(x.ct));
+}
+$('#cb-sel').onchange = e => verCentro(e.target.value);
+const cbStep = d => { const l = ctBarList(); if (!l.length) return; const i = l.findIndex(x => x.cnc === cfg.cnc); verCentro(l[(i + d + l.length) % l.length].cnc); };
+$('#cb-prev').onclick = () => cbStep(-1); $('#cb-next').onclick = () => cbStep(1);
+$('#cb-all').onclick = async () => {
+  const vista = location.hash, volver = cfg.cnc;
+  const l = ctBarList().filter(x => x.ct && !memoria.has(x.cnc) && x.cnc !== cfg.cnc && puedeCargar(x.ct));
+  for (const x of l) await verCentro(x.cnc);
+  if (volver) await verCentro(volver);
+  if (vista) location.hash = vista;
+  flash(`${memoria.size} centros en memoria: cámbialos con ◀ ▶ o el selector.`);
+};
 function agUnlink() { AG.clave = ''; AG.ok = false; AG.info = null; agSave(); renderAgent(); renderChecklist(); }
 async function agentList() {
   if (!(await agCheck(true))) { location.hash = 'datos'; return; }
