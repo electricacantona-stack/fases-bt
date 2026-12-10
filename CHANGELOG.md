@@ -5,6 +5,12 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.14.0 — 2026-12-10
+- Nueva pestaña «5. Energía»: balance de energía de cada centro, supervisor frente a la suma de sus contadores.
+- Vista diaria (cierres S05) y mensual (cierres S04; si faltan, suma de S05): gráfica de barras con la diferencia en %, totales del periodo, tabla y exportación CSV.
+- Cuenta los contadores con dato en cada día o mes y marca los periodos incompletos; descarta saltos de registro (cambios de contador).
+- La lista de datos incluye S05 y S04 con sus botones de carga y el objetivo «Balance de energía»; la tabla de centros muestra las pérdidas del último mes.
+
 ### v1.13.0 — 2026-12-10
 - Cada centro tiene su «Carpeta de datos en el agente» (en «2. Centros»), con la lista de carpetas del agente y aviso si no existe. Vacío = la carpeta con el número del concentrador.
 - En «3. Cargar datos», el recuadro del agente muestra «Tus centros y su carpeta»: archivos, último archivo y botones «Cargar», «Abrir carpeta» o «Asignar carpeta».
