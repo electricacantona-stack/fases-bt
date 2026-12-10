@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.16.0">
+<meta name="version" content="1.17.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -76,7 +76,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><form id="gh-form" autocomplete="off">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.16.0</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.17.0</span></h1>
   <p class="small" style="margin:0">Entra con tu cuenta de GitHub. Necesitas acceso al repositorio de datos <b id="gh-repo"></b> y un token personal.</p>
   <label>Token de GitHub<input type="password" id="gh-token" required placeholder="github_pat_…"></label>
   <label class="row" style="color:var(--ink);font-weight:400"><input type="checkbox" id="gh-keep" style="width:22px;height:22px"> Recordar en este equipo (si no, se olvida al cerrar el navegador)</label>
@@ -93,7 +93,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.16.0</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.17.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -119,6 +119,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
   <button type="button" id="cb-next" aria-label="Centro siguiente">▶</button>
   <span class="small" id="cb-info"></span>
   <button type="button" id="cb-all">Cargar todos los centros</button>
+  <span class="small" id="cb-save"></span>
 </div></div></nav>
 
 <style>
@@ -438,7 +439,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.16.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.17.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1242,7 +1243,7 @@ if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName,
 </script>
 <script>
 {
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.17.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1414,18 +1415,19 @@ $('#job-chk').onclick = () => { location.hash = 'datos'; setTimeout(() => $('#ch
 $('#job-fases').onclick = () => { location.hash = 'fases'; };
 
 async function parseItems(items, label) {
-  const out = []; let cfgFile = null, n = 0;
+  const out = [], texts = []; let cfgFile = null, n = 0;
   for (const f of items) {
     if (/\.zip$/i.test(f.name)) continue;
     n++; $('#prog').textContent = `${label} ${n} de ${items.length}: ${baseName(f.name)}`;
     job.bar(n, items.length, baseName(f.name)); if (n % 5 === 0) await job.tick();
     let text;
     try { text = await f.text(); } catch (e) { out.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); continue; }
+    texts.push([f.name, text]);
     if (/\.json$/i.test(f.name) || /^\s*\{/.test(text)) { try { cfgFile = JSON.parse(text); } catch (e) {} continue; }
     try { out.push(/^\s*</.test(text) ? parseReportXML(text, f.name) : parseCSV(text, f.name)); }
     catch (e) { out.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); }
   }
-  return { out, cfgFile, n };
+  return { out, cfgFile, n, texts };
 }
 async function loadItems(items, cnc) {
   const days = +$('#o-days').value || 0;
@@ -1438,12 +1440,13 @@ async function loadItems(items, cnc) {
   job.step('leer', 'run');
   const r = await parseItems(items, 'Leyendo');
   job.step('leer', 'done', `${r.n} ${r.n === 1 ? 'archivo' : 'archivos'}`); job.step('ident', 'done'); job.step('calc', 'run'); await job.tick();
-  parsed = r.out;
+  parsed = r.out; rawFiles = new Map(r.texts);
   $('#prog').textContent = `${r.n} archivos leídos${cnc ? ' del concentrador ' + cnc : ''}${days ? ` (últimos ${days} días)` : ''}.` + (zips.length ? ` ${zips.length} .zip sin abrir: en el navegador no se pueden descomprimir; descomprímelos en la carpeta o usa la aplicación de escritorio.` : '');
   $('#ct-pick').hidden = true;
   try { afterLoad(r.cfgFile, cnc); } catch (e) { job.fail(e.message); throw e; }
   job.step('calc', 'done'); job.step('estado', 'done'); job.step('carga', 'done', `${r.n} ${r.n === 1 ? 'archivo' : 'archivos'}`);
   job.finish({ n: r.n, parsed: r.out, zips: zips.length });
+  persistir();
 }
 // Añade archivos al centro ya cargado sin perder lo que hay (desde los avisos de datos que faltan)
 async function addFiles(list) {
@@ -1460,10 +1463,12 @@ async function addFiles(list) {
   const buenos = r.out.filter(p => !ajenos.includes(p));
   const nombres = new Set(buenos.map(p => p.file));
   parsed = parsed.filter(p => !nombres.has(p.file)).concat(buenos);
+  for (const [n, t] of r.texts) if (nombres.has(n)) rawFiles.set(n, t);
   job.step('ident', 'done', (otros.length + ajenos.length) ? `${otros.length + ajenos.length} rechazados` : ''); job.step('calc', 'run'); await job.tick();
   try { afterLoad(r.cfgFile, cur || undefined); } catch (e) { job.fail(e.message); throw e; }
   job.step('calc', 'done'); job.step('estado', 'done');
   job.finish({ n: r.n, parsed: buenos, rejected: otros.length + ajenos.length });
+  if (buenos.length) persistir();
   const aviso = (otros.length + ajenos.length) ? ` ${otros.length + ajenos.length} archivos eran de otro concentrador y no se han añadido.` : '';
   flash(`${buenos.length} archivos añadidos${cur ? ' a ' + cncLabel() : ''}.${aviso}`, !buenos.length);
 }
@@ -1831,8 +1836,8 @@ const fhSaveNames = () => { try { localStorage.setItem('fasesBT.carpetas', JSON.
 function fhDB() {
   return new Promise((res, rej) => {
     if (!window.indexedDB) return rej(new Error('sin IndexedDB'));
-    const r = indexedDB.open('fasesBT', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('carpetas');
+    const r = indexedDB.open('fasesBT', 2);
+    r.onupgradeneeded = () => { const db = r.result; for (const st of ['carpetas', 'paquetes']) if (!db.objectStoreNames.contains(st)) db.createObjectStore(st); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
@@ -1931,13 +1936,14 @@ $('#mc-box').addEventListener('click', e => {
 const memoria = new Map(); // cnc → { parsed, ds, res, topo, cfg, sampleTruth, undoSal, t }
 function guardarMemoria() {
   if (!cfg.cnc || !parsed.length) return;
-  memoria.set(cfg.cnc, { parsed, ds, res, topo, cfg, sampleTruth, undoSal, t: Date.now() });
+  memoria.set(cfg.cnc, { parsed, ds, res, topo, cfg, sampleTruth, undoSal, rawFiles, t: Date.now() });
   renderCtBar();
 }
 function restaurar(cnc) {
   const m = memoria.get(cnc); if (!m) return false;
   guardarMemoria();
-  ({ parsed, ds, res, topo, cfg, sampleTruth, undoSal } = m);
+  ({ parsed, ds, res, topo, cfg, sampleTruth, undoSal } = m); rawFiles = m.rawFiles || new Map();
+  try { localStorage.setItem('fasesBT.ultimo', cnc); } catch (e) {}
   enCache = null;
   $('#o-bucket').value = String(cfg.bucket || 15); $('#o-mode').value = cfg.mode || 'auto';
   MK.forEach(k => $('#m-' + k).checked = cfg.methods?.[k] !== false);
@@ -1952,13 +1958,14 @@ function restaurar(cnc) {
   renderCtBar();
   return true;
 }
-const puedeCargar = ct => (FH.names[ct.id] && !FH.names[ct.id].sesion) || (agDir(carpetaDe(ct.cnc)) || {}).archivos > 0;
+const puedeCargar = ct => (FH.names[ct.id] && !FH.names[ct.id].sesion) || (agDir(carpetaDe(ct.cnc)) || {}).archivos > 0 || PAQ.local.has(ct.cnc) || PAQ.gh.has(ct.cnc);
 async function verCentro(cnc) {
   if (!cnc || cnc === cfg.cnc) return;
   guardarMemoria();
   if (restaurar(cnc)) return;
-  const ct = ctOf(cnc); if (!ct) return;
   const vista = location.hash;
+  if (PAQ.local.has(cnc) || PAQ.gh.has(cnc)) { await abrirPaquete(cnc); if (vista && vista !== location.hash) location.hash = vista; renderCtBar(); return; }
+  const ct = ctOf(cnc); if (!ct) return;
   if (!puedeCargar(ct)) { location.hash = 'datos'; flash(`${ct.nombre} no tiene carpeta: pulsa «Seleccionar carpeta» en «Tus centros y su carpeta».`, true); renderCtBar(); return; }
   if (FH.names[ct.id] && !FH.names[ct.id].sesion) await loadFromHandle(ct); else await loadFromAgent(ct.cnc);
   if (vista && vista !== location.hash) location.hash = vista; // sigue en la misma pestaña
@@ -1967,7 +1974,7 @@ async function verCentro(cnc) {
 function ctBarList() {
   const l = centros.slice().sort((x, y) => x.nombre.localeCompare(y.nombre)).map(c => ({ cnc: c.cnc, nombre: c.nombre, ct: c }));
   if (cfg.cnc && !l.some(x => x.cnc === cfg.cnc)) l.unshift({ cnc: cfg.cnc, nombre: cfg.cnc, ct: null });
-  for (const k of memoria.keys()) if (!l.some(x => x.cnc === k)) l.push({ cnc: k, nombre: k, ct: null });
+  for (const k of [...memoria.keys(), ...PAQ.local.keys(), ...PAQ.gh.keys()]) if (!l.some(x => x.cnc === k)) l.push({ cnc: k, nombre: k, ct: null });
   return l;
 }
 function renderCtBar() {
@@ -1975,7 +1982,7 @@ function renderCtBar() {
   const l = ctBarList();
   if (!l.length) { sel.innerHTML = '<option value="">Ningún centro: créalos en «2. Centros»</option>'; $('#cb-info').textContent = ''; $('#cb-prev').disabled = $('#cb-next').disabled = $('#cb-all').disabled = true; return; }
   sel.innerHTML = (cfg.cnc ? '' : '<option value="">Elige un centro…</option>') + l.map(x => {
-    const est = x.cnc === cfg.cnc ? '● abierto' : memoria.has(x.cnc) ? '✓ en memoria' : x.ct && puedeCargar(x.ct) ? 'sin cargar' : 'sin carpeta';
+    const est = x.cnc === cfg.cnc ? '● abierto' : memoria.has(x.cnc) ? '✓ en memoria' : PAQ.gh.has(x.cnc) ? 'guardado en GitHub' : PAQ.local.has(x.cnc) ? 'guardado en este navegador' : x.ct && puedeCargar(x.ct) ? 'sin cargar' : 'sin carpeta';
     return `<option value="${esc(x.cnc)}">${esc(x.nombre)}${x.nombre !== x.cnc ? ' · ' + esc(x.cnc) : ''} — ${est}</option>`;
   }).join('');
   sel.value = cfg.cnc || '';
@@ -1983,6 +1990,7 @@ function renderCtBar() {
   $('#cb-prev').disabled = l.length < 2; $('#cb-next').disabled = l.length < 2;
   $('#cb-info').textContent = `${i >= 0 ? i + 1 : '—'} de ${l.length}${memoria.size ? ` · ${memoria.size} en memoria` : ''}`;
   $('#cb-all').disabled = !l.some(x => x.ct && !memoria.has(x.cnc) && puedeCargar(x.ct));
+  renderGuardado();
 }
 $('#cb-sel').onchange = e => verCentro(e.target.value);
 const cbStep = d => { const l = ctBarList(); if (!l.length) return; const i = l.findIndex(x => x.cnc === cfg.cnc); verCentro(l[(i + d + l.length) % l.length].cnc); };
@@ -1995,6 +2003,97 @@ $('#cb-all').onclick = async () => {
   if (vista) location.hash = vista;
   flash(`${memoria.size} centros en memoria: cámbialos con ◀ ▶ o el selector.`);
 };
+// ---- Guardado de los datos de cada centro (v1.17.0) ----
+// Al cargar o añadir archivos, el centro se guarda como un paquete comprimido (los informes tal cual):
+//  · en este navegador (IndexedDB): al recargar la página se abre solo el último centro;
+//  · en GitHub (repositorio de datos privado, carpeta centros/), si has entrado con GitHub como administrador:
+//    cualquier usuario con acceso lo ve desde cualquier PC sin volver a subir nada.
+let rawFiles = new Map(); // nombre → texto de los informes del centro abierto
+const PAQ = { local: new Map(), gh: new Map(), modo: 'todo', estado: '', iniciado: false };
+const gzipJSON = async o => new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+const gunzipJSON = async u8 => JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+const u8b64 = u8 => { let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(b); };
+async function idb(modo, fn) {
+  const db = await fhDB();
+  try { return await new Promise((res, rej) => { const t = db.transaction('paquetes', modo), r = fn(t.objectStore('paquetes')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); }
+  finally { db.close(); }
+}
+const paqPath = cnc => `centros/${cnc}.json.gz`;
+function guardadoMsg(t, mal) { PAQ.estado = t; PAQ.mal = !!mal; renderGuardado(); }
+function renderGuardado() {
+  const e = $('#cb-save'); if (!e) return;
+  const l = PAQ.local.get(cfg.cnc), g = PAQ.gh.get(cfg.cnc);
+  e.className = 'small' + (PAQ.mal ? ' warn-t' : '');
+  e.textContent = PAQ.estado || (cfg.cnc ? (l || g ? `Guardado${l ? ' en este navegador' : ''}${l && g ? ' y' : ''}${g ? ' en GitHub' : ''}${l && l.guardado ? ' · ' + fmtIso(l.guardado) : ''}` : 'Sin guardar') : '');
+}
+async function persistir() {
+  if (PAQ.modo === 'nada' || !cfg.cnc || !rawFiles.size || sampleTruth) return;
+  const cnc = cfg.cnc, modo = PAQ.modo;
+  try {
+    const ahora = new Date(), pq = { version: 1, cnc, guardado: new Date(ahora - ahora.getTimezoneOffset() * 60000).toISOString().slice(0, 19), por: (GH && GH.login) || '', archivos: [...rawFiles].map(([n, t]) => ({ n, t })) };
+    const gz = await gzipJSON(pq);
+    const rec = { gz, guardado: pq.guardado, archivos: rawFiles.size, bytes: gz.length, sha: (PAQ.local.get(cnc) || {}).sha || null };
+    try { await idb('readwrite', st => st.put(rec, cnc)); PAQ.local.set(cnc, { guardado: rec.guardado, archivos: rec.archivos, bytes: rec.bytes, sha: rec.sha }); } catch (e) { /* navegador sin espacio o privado */ }
+    try { localStorage.setItem('fasesBT.ultimo', cnc); } catch (e) {}
+    if (modo === 'todo' && REMOTE === 'gh' && GH && GH.admin) await ghSubirPaquete(cnc, gz, rec);
+    else guardadoMsg('');
+  } catch (e) { guardadoMsg('No se pudo guardar: ' + e.message, true); }
+  renderCtBar();
+}
+let ghSubiendo = Promise.resolve();
+function ghSubirPaquete(cnc, gz, rec) {
+  ghSubiendo = ghSubiendo.then(async () => {
+    guardadoMsg(`Guardando ${cnc} en GitHub (${(gz.length / 1024).toFixed(0)} kB)…`);
+    for (let intento = 0; intento < 3; intento++) {
+      let sha = (PAQ.gh.get(cnc) || {}).sha;
+      if (!sha || intento) { try { sha = (await gh('GET', `/repos/${GH.repo}/contents/${paqPath(cnc)}?ref=${encodeURIComponent(GH.branch)}`)).sha; } catch (e) { if (e.status !== 404) throw e; sha = null; } }
+      try {
+        const r = await gh('PUT', `/repos/${GH.repo}/contents/${paqPath(cnc)}`, { message: `Fases BT: datos de ${cnc} · ${rec.archivos} archivos (${GH.login})`, content: u8b64(gz), branch: GH.branch, ...(sha ? { sha } : {}) });
+        PAQ.gh.set(cnc, { sha: r.content.sha, bytes: gz.length });
+        rec.sha = r.content.sha; try { await idb('readwrite', st => st.put(rec, cnc)); } catch (e) {}
+        if (PAQ.local.has(cnc)) PAQ.local.get(cnc).sha = rec.sha;
+        guardadoMsg(''); return;
+      } catch (e) { if ((e.status === 409 || e.status === 422) && intento < 2) continue; throw e; }
+    }
+  }).catch(e => guardadoMsg(`No se pudo guardar ${cnc} en GitHub: ${e.message}. Queda guardado en este navegador.`, true));
+  return ghSubiendo;
+}
+async function ghBajarPaquete(cnc) {
+  const r = await fetch(`${GH_API}/repos/${GH.repo}/contents/${paqPath(cnc)}?ref=${encodeURIComponent(GH.branch)}`, { headers: { Authorization: 'Bearer ' + GH.token, Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28' }, cache: 'no-store' });
+  if (!r.ok) throw new Error(`GitHub respondió ${r.status} al leer ${paqPath(cnc)}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+// Abre un centro guardado: de este navegador si es la misma versión que la de GitHub; si no, de GitHub
+async function abrirPaquete(cnc) {
+  const l = PAQ.local.get(cnc), g = PAQ.gh.get(cnc), deGH = g && (!l || l.sha !== g.sha);
+  const ct = ctOf(cnc);
+  job.start(`Abriendo ${ct ? ct.nombre + ' · ' : ''}${cnc} guardado en ${deGH ? 'GitHub' : 'este navegador'}`);
+  try {
+    let gz;
+    if (deGH) gz = await ghBajarPaquete(cnc);
+    else { const rec = await idb('readonly', st => st.get(cnc)); if (!rec) throw new Error('El paquete ya no está en este navegador.'); gz = rec.gz; }
+    const pq = await gunzipJSON(gz);
+    const items = (pq.archivos || []).map(a => ({ name: a.n, text: async () => a.t }));
+    if (!items.length) throw new Error('El paquete guardado está vacío.');
+    PAQ.modo = deGH ? 'local' : 'nada';
+    if (deGH) PAQ.local.set(cnc, Object.assign({}, l, { sha: g.sha })); // se guarda abajo con el sha de GitHub
+    try { await chooseCnc(items, cnc); } finally { PAQ.modo = 'todo'; }
+    if (deGH) { const rec = await idb('readonly', st => st.get(cnc)).catch(() => null); if (rec) { rec.sha = g.sha; await idb('readwrite', st => st.put(rec, cnc)).catch(() => {}); } }
+    guardadoMsg(`Abierto el guardado del ${fmtIso(pq.guardado)}${pq.por ? ' (' + pq.por + ')' : ''}. Para traer lo nuevo de la carpeta o del agente, pulsa «Volver a cargar» en «Tus centros y su carpeta».`);
+  } catch (e) { job.fail(e.message); }
+}
+async function iniciarPaquetes() {
+  try { const keys = await idb('readonly', st => st.getAllKeys()); const vals = await idb('readonly', st => st.getAll());
+    (keys || []).forEach((k, i) => { const v = vals[i] || {}; PAQ.local.set(k, { guardado: v.guardado, archivos: v.archivos, bytes: v.bytes, sha: v.sha }); }); } catch (e) {}
+  if (REMOTE === 'gh' && GH && GH.token) {
+    try { const l = await gh('GET', `/repos/${GH.repo}/contents/centros?ref=${encodeURIComponent(GH.branch)}`); (Array.isArray(l) ? l : []).forEach(f => { const m = /^(.+)\.json\.gz$/.exec(f.name); if (m) PAQ.gh.set(m[1], { sha: f.sha, bytes: f.size }); }); }
+    catch (e) { if (e.status !== 404) guardadoMsg('No se pudo leer la lista de centros guardados en GitHub: ' + e.message, true); }
+  }
+  renderCtBar(); renderMisCentros();
+  if (PAQ.iniciado) return; PAQ.iniciado = true;
+  let ult = ''; try { ult = localStorage.getItem('fasesBT.ultimo') || ''; } catch (e) {}
+  if (!cfg.cnc && ult && (PAQ.local.has(ult) || PAQ.gh.has(ult))) await abrirPaquete(ult);
+}
 function agUnlink() { AG.clave = ''; AG.ok = false; AG.info = null; agSave(); renderAgent(); renderChecklist(); }
 async function agentList() {
   if (!(await agCheck(true))) { location.hash = 'datos'; return; }
@@ -2786,6 +2885,7 @@ async function ghLogin(token, keep, silent) {
     $('#acct-out').onclick = () => { ghStore.clear(); location.reload(); };
     renderCentros(); renderChecklist(); lockRO();
     if (GH.admin) ghUsers();
+    iniciarPaquetes();
     if (cfg.cnc && ds) { mergeCfg(getCncCfg(cfg.cnc)); applyCentro(); rebuild(); run(); }
   } catch (e) {
     if (e.status === 401) { ghStore.clear(); err.textContent = 'El token no es válido o ha caducado.'; }
@@ -2890,7 +2990,7 @@ renderCentros();
 renderChecklist();
 agCheck(true).then(() => renderChecklist());
 srvInit();
-ghInit();
+ghInit().then(() => { if (!GH) iniciarPaquetes(); });
 route();
 }
 

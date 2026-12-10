@@ -5,6 +5,14 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.17.0 — 2026-12-10
+- Los datos de cada centro se guardan solos al cargarlos o al añadir archivos: un paquete comprimido con los informes leídos.
+  - En este navegador (IndexedDB): al recargar la página se abre solo el último centro, y los demás se abren desde el selector sin volver a elegir carpetas.
+  - En GitHub, si entras con GitHub como administrador: `centros/<CONCENTRADOR>.json.gz` en el repositorio de datos privado. Cualquier usuario con acceso (también los de consulta) los abre desde cualquier PC.
+- Si el paquete de este navegador es el mismo que el de GitHub, se abre sin descargarlo; si en GitHub hay uno más nuevo, se descarga ese.
+- La barra «Centro» indica si cada centro está guardado en el navegador o en GitHub, y cuándo se guardó.
+- Para traer datos nuevos de la carpeta o del agente: «Volver a cargar» en «Tus centros y su carpeta» (se vuelve a guardar).
+
 ### v1.16.0 — 2026-12-10
 - Barra «Centro» fija bajo las pestañas en 3. Cargar datos, 4. Fases, 5. Energía, 6. Equilibrado, 7. Salidas BT y 8. Topología PRIME: selector con todos los centros y botones ◀ ▶ para verlos uno a uno, sin salir de la pestaña.
 - Cada centro cargado queda en memoria: volver a él es inmediato, con sus fases, salidas, energía y topología. El selector indica qué centro está abierto, cuáles están en memoria, sin cargar o sin carpeta.
