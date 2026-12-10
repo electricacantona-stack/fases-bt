@@ -1,0 +1,2295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="version" content="1.11.0">
+<title>Fases y salidas BT</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: técnico y sobrio, panel de control de un centro de transformación.
+   IDEA: el cuadro de baja tensión: barras de fase, salidas y contadores colgando de ellas.
+   PICTURE: árbol concentrador → supervisor → tres barras de fase con sus contadores; tablero de salidas.
+   COLOUR and TYPE: acero, negro, blanco, rojo alarma; fases en marrón, negro y gris (colores de conductor). Inter Tight + Inter.
+   LAYOUT: lectura dominante del desequilibrio arriba, pestañas, columnas por fase/salida. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#23292e);--panel2:light-dark(#eef1f3,#1d2226);--ink:light-dark(#0d0f10,#eef1f3);--mute:light-dark(#4f5961,#a3adb5);--line:light-dark(#b9c2c9,#38414a);--red:#e8251a;--ok:light-dark(#1f6b3a,#6fd39a);
+--L1:#8b5a2b;--L2:light-dark(#141618,#e9ecee);--L3:#8d959c;--L1t:#fff;--L2t:light-dark(#fff,#111);--L3t:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:26px;margin-bottom:12px}h3{font-size:18px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button,.btn{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--bg);border-radius:4px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:default}
+select,input[type=text],input[type=number]{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mute{color:var(--mute)}.small{font-size:14px}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute);font-weight:600}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.ph{display:inline-grid;place-items:center;min-width:34px;height:24px;border-radius:3px;font-size:13px;font-weight:700}
+.ph.L1{background:var(--L1);color:var(--L1t)}.ph.L2{background:var(--L2);color:var(--L2t)}.ph.L3{background:var(--L3);color:var(--L3t)}.ph.RST{background:linear-gradient(90deg,var(--L1) 33%,var(--L2) 33% 66%,var(--L3) 66%);color:#fff}.ph.x{background:var(--panel);color:var(--mute)}
+.c-alta{background:light-dark(#d6efdf,#173a25);color:var(--ok)}.c-media{background:light-dark(#fbeccc,#3d3214);color:light-dark(#7a5300,#f3cd73)}.c-baja,.c-sin{background:light-dark(#fde0de,#45201d);color:light-dark(#a3170f,#ff9b93)}.c-man{background:var(--panel);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--panel);border-bottom:4px solid var(--ink)}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end}
+.top h1{font-size:clamp(30px,4vw,44px)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;margin-top:16px;background:var(--line);border:1px solid var(--line)}
+.strip div{background:var(--panel2);padding:8px 12px}.strip b{display:block;font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:17px;overflow-wrap:anywhere}.strip span{font-size:13px;color:var(--mute)}
+.readout{background:var(--bg);border:1px solid var(--ink);padding:16px 18px}
+.readout .big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:clamp(40px,6vw,64px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.readout .big.bad{color:var(--red)}
+.pbars{display:grid;gap:6px;margin-top:12px}
+.pbar{display:grid;grid-template-columns:40px minmax(0,1fr) 90px;gap:8px;align-items:center;font-size:14px}
+.pbar .tr{height:14px;background:var(--panel2);border:1px solid var(--line)}.pbar .tr i{display:block;height:100%}
+.pbar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:2px;overflow-x:auto}
+.tabs a{flex:none;padding:12px 16px;color:var(--mute);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--red)}
+.acct{background:var(--ink);color:var(--bg);font-size:14px;padding:6px max(4vw,16px)}.acct .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.acct button{min-height:34px;padding:0 10px;font-size:14px;background:transparent;color:var(--bg);border-color:var(--bg)}#srv-msg{margin-right:auto}
+body.ro #ct-new,body.ro #ct-import,body.ro label[for=ct-import],body.ro [data-ctedit],body.ro [data-ctdel],body.ro [data-ctnew],body.ro #b-sal,body.ro #b-sal-topo,body.ro #b-sal-undo,body.ro #ct-detect{display:none!important}
+@media(max-width:760px){.top .wrap{grid-template-columns:1fr}}
+</style>
+<style>
+body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!important}
+#gh-login{min-height:100vh;display:grid;place-items:center;background:var(--panel);padding:16px}
+#gh-login form{background:var(--bg);border:1px solid var(--ink);border-top:6px solid var(--ink);padding:28px;width:min(560px,100%);display:grid;gap:14px}
+#gh-login h1{font-size:30px}#gh-login ol{margin:0;padding-left:20px;font-size:14px}#gh-login li{margin:3px 0}
+#gh-login label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}#gh-login label.row{display:flex;align-items:center;gap:10px}
+</style>
+<section id="gh-login" hidden><form id="gh-form" autocomplete="off">
+  <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.11.0</span></h1>
+  <p class="small" style="margin:0">Entra con tu cuenta de GitHub. Necesitas acceso al repositorio de datos <b id="gh-repo"></b> y un token personal.</p>
+  <label>Token de GitHub<input type="password" id="gh-token" required placeholder="github_pat_…"></label>
+  <label class="row" style="color:var(--ink);font-weight:400"><input type="checkbox" id="gh-keep" style="width:22px;height:22px"> Recordar en este equipo (si no, se olvida al cerrar el navegador)</label>
+  <p class="small" id="gh-err" style="color:var(--red);margin:0;min-height:1.2em" aria-live="polite"></p>
+  <button class="pri" type="submit">Entrar</button>
+  <details><summary class="small"><b>Cómo conseguir tu token (una vez)</b></summary><ol>
+    <li>Abre <a href="https://github.com/settings/personal-access-tokens/new">github.com → Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+    <li><b>Resource owner</b>: la organización dueña del repositorio de datos.</li>
+    <li><b>Repository access</b>: «Only select repositories» y elige solo el repositorio de datos.</li>
+    <li><b>Permissions → Repository → Contents</b>: «Read and write» si eres administrador, «Read-only» si eres de consulta.</li>
+    <li>Caducidad: 90 días, por ejemplo. Genera el token, cópialo y pégalo aquí.</li>
+  </ol><p class="small mute">El token solo se guarda en este navegador y solo se envía a GitHub. Los datos de los contadores no salen de tu ordenador.</p></details>
+</form></section>
+<div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
+<header class="top band"><div class="wrap">
+  <div>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.11.0</span></h1>
+    <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
+    <div class="strip">
+      <div><span>Concentrador</span><b id="s-cnc">—</b></div>
+      <div><span>Supervisor</span><b id="s-sup">—</b></div>
+      <div><span>Contadores</span><b id="s-n">—</b></div>
+      <div><span>Datos</span><b id="s-per">—</b></div>
+    </div>
+  </div>
+  <div class="readout" aria-live="polite">
+    <div class="small mute">Desequilibrio actual (máx. sobre media)</div>
+    <div class="big" id="r-imb">—</div>
+    <div class="pbars" id="r-bars"><div class="small mute">Carga una carpeta de informes para empezar.</div></div>
+  </div>
+</div></header>
+
+<nav class="tabs" aria-label="Secciones"><div class="wrap">
+  <a href="#guia">1. Qué pedir</a><a href="#centros">2. Centros</a><a href="#datos">3. Cargar datos</a><a href="#fases">4. Fases</a><a href="#equilibrado">5. Equilibrado</a><a href="#salidas">6. Salidas BT</a><a href="#topologia">7. Topología PRIME</a><a href="#usuarios" id="nav-usuarios" hidden>Usuarios</a>
+</div></nav>
+
+<style>
+.view{display:none}.view.on{display:block}
+.g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.g2{grid-template-columns:1fr}}
+.tree{font:14px/1.6 ui-monospace,Consolas,monospace;background:var(--panel2);border:1px solid var(--line);padding:14px 16px;white-space:pre;overflow-x:auto;margin:0}
+.note{border-left:4px solid var(--red);background:var(--panel2);padding:10px 14px;margin:16px 0}
+.box{border:1px solid var(--line);padding:16px;background:var(--panel2)}
+</style>
+<main>
+<section class="view band" id="v-guia"><div class="wrap">
+  <h2>Qué informes pedir y con qué frecuencia</h2>
+  <div class="g2">
+    <div>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Informe</th><th>A quién</th><th>Periodicidad</th><th>Para qué</th></tr></thead>
+        <tbody>
+          <tr><td><b>S14</b> tensiones y corrientes</td><td>Todos los contadores y el supervisor</td><td>Una petición diaria del día anterior, durante 14 días (mínimo 7). Registro horario o cuartohorario.</td><td>Asignar la fase. Es el dato principal: lo registra el contador con su hora, así que todas las series están alineadas.</td></tr>
+          <tr><td><b>S26</b> instantáneo (L1v)</td><td>Todos, solo si no tienen perfil S14</td><td>Cada 15–30 min durante 5–7 días seguidos.</td><td>Alternativa al S14. Lecturas no simultáneas: hace falta más tiempo de datos.</td></tr>
+          <tr><td><b>S02</b> curva de carga horaria</td><td>Todos los contadores</td><td>Diaria, los mismos días que el S14.</td><td>Carga de cada contador (kWh/día) si el S14 no trae corriente.</td></tr>
+          <tr><td><b>S11</b> topología PRIME</td><td>Concentrador</td><td>Una vez, y otra si cambia la red. Mejor en horas de poca carga, con la red estable.</td><td>Ramas y switches de la red PLC: propone las salidas, da una fase orientativa a contadores sin lecturas y muestra los contadores lejanos. También vale la tabla de topología de la web del concentrador exportada como CSV (<code>contador;padre;nivel;snr</code>).</td></tr>
+          <tr><td><b>Relación MAC–contador</b></td><td>Concentrador</td><td>Una vez.</td><td>El S11 identifica los nodos por MAC PLC. Para unirlos a los contadores vale la tabla de contadores de la web del concentrador copiada a un .txt (columnas Identificador, MAC, Estado, Tiempo act.…), un CSV <code>contador;mac</code> o un S06 que incluya la MAC. La tabla además aporta el estado y el % de comunicación de cada contador.</td></tr>
+          <tr><td><b>S06</b> parámetros del contador</td><td>Todos</td><td>Una vez.</td><td>Inventario de contadores, incluidos los que no envían tensión.</td></tr>
+          <tr><td><b>S12</b> parámetros del concentrador</td><td>Concentrador</td><td>Una vez.</td><td>Identificar el concentrador.</td></tr>
+        </tbody>
+      </table></div>
+      <h3 style="margin:24px 0 8px">Tres métodos que votan</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Método</th><th>Qué compara</th><th>Datos que necesita</th></tr></thead>
+        <tbody>
+          <tr><td><b>V</b> Tensión frente al supervisor</td><td>Las subidas y bajadas de tensión de cada contador con las de cada fase del supervisor.</td><td>Tensión (L1v) de contadores y L1v/L2v/L3v del supervisor.</td></tr>
+          <tr><td><b>I</b> Balance de corrientes</td><td>Busca el reparto en el que la suma de corrientes de los contadores de cada fase reproduce mejor la corriente que mide el supervisor en esa fase.</td><td>Corriente (L1i) de los contadores y L1i/L2i/L3i del supervisor en el S14. Mejor cuantos más contadores del trafo estén leídos.</td></tr>
+          <tr><td><b>P</b> Fase informada por PRIME</td><td>Si el S11 trae un campo de fase (equipos PRIME 1.4 con detección de paso por cero), se usa tal cual.</td><td>S11 con campo Fase/Phase.</td></tr>
+          <tr><td><b>T</b> Vecinos en la topología</td><td>La fase que tienen su switch padre, sus hermanos y sus hijos. Es orientativo: el PLC salta entre fases, así que solo decide en contadores sin lecturas de tensión.</td><td>S11.</td></tr>
+          <tr><td><b>G</b> Agrupación entre contadores</td><td>Reparte los contadores en tres grupos según lo que se parecen sus tensiones entre sí. Si hay supervisor, pone nombre de fase a cada grupo.</td><td>Solo tensión de contadores. Útil si el supervisor no da tensión o falla.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small mute">Cuando los métodos coinciden, la confianza es alta. Si dos métodos fiables dan fases distintas, el contador queda en «revisar» y no se propone moverlo hasta comprobarlo en campo.</p>
+      <div class="note small">Los códigos siguen la especificación STG-DC; según la versión de tu distribuidora pueden variar. Comprueba en la web del concentrador cuáles admite. Si no puedes sacar XML, vale un CSV con las columnas <code>contador;fecha_hora;L1v;L2v;L3v;L1i;L2i;L3i</code>.</div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:8px">Cómo preparar la carpeta</h3>
+      <pre class="tree">CT_NombreDelCentro/
+├── S14/      ← un XML por día y petición
+├── S26/      ← opcional, si no hay S14
+├── S02/      ← opcional, para la carga
+├── S11/      ← topología PRIME
+├── tabla_contadores.txt  ← copiada de la web
+├── S06/
+├── S12/
+└── configuracion_ct.json  ← la guarda la app</pre>
+      <p class="small mute">Puede ser una sola carpeta con los informes de todos los centros, como en el FTP: la aplicación separa los archivos por el número de concentrador con que empieza su nombre (por ejemplo <code>CIR4621449037_0_S14_…xml</code>) y te deja elegir el centro. Reconoce cada informe por su contenido (<code>IdRpt</code>) y abre también archivos .gz. Ponle el número del concentrador delante a la tabla de contadores (<code>CIR4621449037_tabla.csv</code>) para que vaya con su centro. Guarda en ella el <code>configuracion_ct.json</code> que exporta la app (salidas, supervisor y correcciones manuales) y se recuperará al cargarla otra vez.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.drop{border:2px dashed var(--line);padding:28px;text-align:center;background:var(--panel2)}
+.drop.over{border-color:var(--red)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:20px}
+.opts label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+.ftp{border:1px solid var(--line);margin-top:16px;padding:12px 16px;background:var(--panel2)}.ftp summary{cursor:pointer;min-height:32px}
+.meth{border:1px solid var(--line);margin:20px 0 0;padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.meth legend{font-weight:700;padding:0 6px}.meth label{display:flex;gap:10px;align-items:flex-start;font-size:15px}.meth input{width:22px;height:22px;flex:none;margin-top:2px}
+</style>
+
+<style>
+.ctform{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:10px}
+.ctform label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+.ctform label.wide{grid-column:1/-1}
+.ctform textarea{min-height:60px;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.hint{font-size:13px;font-weight:400;color:var(--mute)}
+.warn-t{color:var(--red);font-size:13px;font-weight:400}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{min-height:36px;padding:0 10px;font-size:14px}
+</style>
+<section class="view band" id="v-centros"><div class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Centros de transformación</h2>
+    <div class="row"><button id="ct-new" type="button" class="pri">Nuevo centro</button><button id="ct-export" type="button">Guardar centros.json</button><label class="btn" for="ct-import">Importar centros.json</label><input id="ct-import" type="file" accept=".json" hidden></div></div>
+  <p class="small mute" style="margin-top:0">Cada centro tiene su concentrador y el supervisor de cabecera de ese concentrador. Al cargar los datos de un concentrador, la aplicación usa ese supervisor y muestra el nombre del centro. Guarda <code>centros.json</code> en la carpeta de datos: se lee solo al abrir la carpeta y así lo tienes en cualquier equipo.</p>
+  <form id="ct-form" class="box" hidden>
+    <h3 id="ct-form-t">Nuevo centro</h3>
+    <div class="ctform">
+      <label>Nombre del centro *<input type="text" id="ct-nombre" required></label>
+      <label>Código del CT<input type="text" id="ct-codigo"></label>
+      <label>Concentrador *<input type="text" id="ct-cnc" list="ct-cnc-list" required autocomplete="off"><span class="hint" id="ct-cnc-info"></span><datalist id="ct-cnc-list"></datalist></label>
+      <label>Supervisor de cabecera<input type="text" id="ct-sup" list="ct-sup-list" autocomplete="off"><span class="hint" id="ct-sup-info"></span><datalist id="ct-sup-list"></datalist></label>
+      <label>Potencia del trafo (kVA)<input type="number" id="ct-kva" min="0" step="1"></label>
+      <label>Salidas de BT<input type="number" id="ct-sal" min="0" max="24" step="1"></label>
+      <label class="wide">Ubicación<input type="text" id="ct-ubi"></label>
+      <label class="wide">Notas<textarea id="ct-notas"></textarea></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button type="submit" class="pri">Guardar</button><button type="button" id="ct-detect">Detectar supervisor con los datos cargados</button><button type="button" id="ct-cancel">Cancelar</button><span class="warn-t" id="ct-err"></span></div>
+  </form>
+  <div id="ct-out" style="margin-top:16px"></div>
+</div></section>
+<section class="view band" id="v-datos"><div class="wrap">
+  <h2>Cargar la carpeta de informes</h2>
+  <div class="drop" id="drop">
+    <p style="margin:0 0 12px">Elige la carpeta del centro o arrastra aquí los archivos XML/CSV.</p>
+    <div class="row" style="justify-content:center">
+      <label class="btn pri" for="f-dir">Elegir carpeta</label><input id="f-dir" type="file" webkitdirectory multiple hidden>
+      <label class="btn" for="f-files">Elegir archivos</label><input id="f-files" type="file" multiple accept=".xml,.csv,.txt,.json,.gz" hidden><input id="f-add" type="file" multiple hidden>
+      <button id="b-sample" type="button">Probar con datos de ejemplo</button>
+    </div>
+    <p class="small mute" id="prog" style="margin:12px 0 0">Los archivos se leen en tu navegador; no se envían a ningún sitio. Si la carpeta tiene datos de varios centros, la aplicación los separa por el número de concentrador con que empieza el nombre de cada archivo.</p>
+  </div>
+  <details class="ftp" id="ftp-box">
+    <summary><b>Descargar del servidor FTP</b> <span class="small mute">· aplicación de escritorio</span></summary>
+    <div id="ftp-off"><p class="small">El navegador no puede conectarse a un FTP. Instala esta página como aplicación de escritorio desde la app de Claude: con el permiso de acceso completo descarga los archivos con <code>curl</code> (incluido en Windows 10 y 11) y los guarda en una carpeta por concentrador.</p><button id="ftp-install" type="button" hidden>Instalar como aplicación de escritorio</button></div>
+    <div id="ftp-on" hidden>
+      <div class="opts" style="margin-top:8px">
+        <label>Protocolo<select id="ftp-proto"><option value="ftp">FTP</option><option value="ftps-e">FTPS explícito (AUTH TLS)</option><option value="ftps-i">FTPS implícito</option><option value="sftp">SFTP</option></select></label>
+        <label>Servidor<input type="text" id="ftp-host" placeholder="ftp.ejemplo.es" autocomplete="off"></label>
+        <label>Puerto<input type="text" id="ftp-port" placeholder="por defecto" inputmode="numeric"></label>
+        <label>Usuario<input type="text" id="ftp-user" autocomplete="username"></label>
+        <label>Contraseña<input type="password" id="ftp-pass" autocomplete="current-password"></label>
+        <label>Carpeta del servidor con los datos de todos los CT<input type="text" id="ftp-dir" value="/"></label>
+        <label>Carpeta local de copia (la misma que usa el agente)<input type="text" id="ftp-local" value="C:/FasesBT/datos"></label>
+      </div>
+      <div class="row small" style="margin-top:10px">
+        <label class="row"><input type="checkbox" id="ftp-remember" style="width:22px;height:22px"> Recordar la contraseña en este equipo (se guarda sin cifrar)</label>
+        <label class="row"><input type="checkbox" id="ftp-insecure" style="width:22px;height:22px"> Aceptar certificado no verificado (FTPS)</label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="pri" id="ftp-connect" type="button">Conectar y listar centros</button><button id="ftp-localdir" type="button">Cargar de la carpeta local</button><button id="ftp-open" type="button">Abrir carpeta local</button><button id="ftp-perm" type="button">Permisos de la aplicación</button></div>
+      <p class="small" id="ftp-msg" aria-live="polite"></p>
+      <p class="small mute">Cada centro se guarda en su propia subcarpeta con el número del concentrador, y solo se descargan los archivos que aún no tienes. Las tablas de contadores (.csv/.txt) del servidor sin número delante se descargan con todos los centros.</p>
+    </div>
+  </details>
+  <div id="ct-pick" class="box" hidden style="margin-top:16px"></div>
+  <div class="opts">
+    <label>Concentrador<select id="o-cnc"></select></label>
+    <label>Supervisor (contador trifásico de cabecera)<select id="o-sup"></select><span id="sup-why" class="small" style="font-weight:400"></span></label>
+    <label>Medida de carga<select id="o-mode"><option value="auto">Automática</option><option value="i">Corriente media (A) · S14</option><option value="ai">Energía (kWh/día) · S02</option><option value="pimp">Potencia media (kW) · S26</option></select></label>
+    <label>Días a cargar (según la fecha del nombre)<input type="number" id="o-days" value="14" min="0" max="400"><span class="small" style="font-weight:400">0 = todos. S11 y tablas sin fecha se cargan siempre.</span></label>
+    <label>Agrupar lecturas cada<select id="o-bucket"><option value="15">15 min (S14)</option><option value="30">30 min (S26)</option><option value="60">60 min</option></select></label>
+  </div>
+  <fieldset class="meth"><legend>Métodos de identificación</legend>
+    <label><input type="checkbox" id="m-V" checked><span><b>V · Tensión frente al supervisor</b><br><span class="small mute">Necesita tensión de contadores y del supervisor (S14 o S26).</span></span></label>
+    <label><input type="checkbox" id="m-I" checked><span><b>I · Balance de corrientes</b><br><span class="small mute">La corriente de cada fase del supervisor debe ser la suma de sus contadores. Necesita corriente (L1i) en el S14.</span></span></label>
+    <label><input type="checkbox" id="m-G" checked><span><b>G · Agrupación de tensiones entre contadores</b><br><span class="small mute">Forma tres grupos con los contadores que se parecen entre sí. Funciona sin supervisor.</span></span></label>
+    <label><input type="checkbox" id="m-P" checked><span><b>P · Fase informada por PRIME</b><br><span class="small mute">Solo si el S11 trae la fase de cada nodo (PRIME 1.4).</span></span></label>
+    <label><input type="checkbox" id="m-T" checked><span><b>T · Vecinos en la topología</b><br><span class="small mute">Orientativo. Da fase a los contadores sin lecturas según su switch y sus vecinos (S11).</span></span></label>
+  </fieldset>
+  <div class="row" style="margin-top:16px">
+    <button class="pri" id="b-run" type="button" disabled>Calcular fases</button>
+    <button id="b-cfg-out" type="button">Guardar configuracion_ct.json</button>
+    <label class="btn" for="f-cfg">Importar configuración</label><input id="f-cfg" type="file" accept=".json" hidden>
+    <button id="b-install" type="button" hidden>Instalar como aplicación</button>
+  </div>
+  <div id="chk" style="margin-top:28px"></div>
+  <h3 style="margin:28px 0 8px">Archivos leídos</h3>
+  <div class="scroll"><table class="stack" id="t-files"><thead><tr><th>Archivo</th><th>Informe</th><th class="n">Registros</th><th class="n">Contadores</th><th>Aviso</th></tr></thead><tbody><tr><td colspan="5" class="mute">Ninguno todavía.</td></tr></tbody></table></div>
+</div></section>
+
+<style>
+.node{border:1px solid var(--ink);background:var(--bg);padding:12px 16px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;position:relative}
+.node b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:19px}.node.cnc{background:var(--ink);color:var(--bg)}
+.stem{width:2px;height:22px;background:var(--ink);margin-left:28px}
+.busbar{height:6px;background:var(--ink);margin:0 0 0 28px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.col{border-top:8px solid var(--c);background:var(--panel2);border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.col h3{padding:10px 12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.col h3 small{font:500 14px Inter;color:var(--mute)}
+.m{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;padding:6px 12px;border-top:1px solid var(--line);font-size:14px}
+.m .id{font-weight:600;overflow-wrap:anywhere}.m select{min-height:34px;font-size:14px;padding:0 4px}
+.extra{margin-top:18px}
+.by{display:inline-flex;gap:4px;margin-top:3px;flex-wrap:wrap}.by span{font-size:12px;border:1px solid var(--line);border-radius:3px;padding:0 4px;white-space:nowrap}.by span.off{border-color:var(--red);color:var(--red)}
+.msum{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px;background:var(--line);border:1px solid var(--line);margin-bottom:18px}.msum div{background:var(--panel2);padding:10px 14px}.msum b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:22px;display:block}
+</style>
+<style>
+.chk{border:1px solid var(--line)}
+.chk>details{border-top:1px solid var(--line)}.chk>details:first-of-type{border-top:0}
+.chk summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;cursor:pointer;list-style:none;min-height:44px}
+.chk summary::-webkit-details-marker{display:none}
+.chk .st{font-size:13px;font-weight:700;border-radius:99px;padding:1px 9px;white-space:nowrap}
+.st.ok{background:light-dark(#d6efdf,#173a25);color:var(--ok)}.st.par{background:light-dark(#fbeccc,#3d3214);color:light-dark(#7a5300,#f3cd73)}.st.no{background:light-dark(#fde0de,#45201d);color:light-dark(#a3170f,#ff9b93)}.st.opt{background:var(--panel);color:var(--mute)}
+.chk .why{font-size:13px;color:var(--mute)}
+.chk .proc{padding:0 14px 14px 14px;font-size:15px}.chk .proc ol{margin:6px 0;padding-left:22px}.chk .proc li{margin:3px 0}
+.goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px;background:var(--line);border:1px solid var(--line);margin-bottom:12px}
+.goals div{background:var(--panel2);padding:10px 14px}.goals b{display:block;font:700 18px "Inter Tight",Inter,system-ui,sans-serif}
+.load{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
+@media(max-width:760px){.load{grid-template-columns:1fr}}
+.lph{border:1px solid var(--line);border-top:8px solid var(--c);background:var(--panel2);padding:12px 14px}
+.lph .big{font:700 30px "Inter Tight",Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.lph .bar{height:12px;background:var(--bg);border:1px solid var(--line);position:relative;margin:8px 0 4px}.lph .bar i{position:absolute;left:0;top:0;bottom:0}.lph .bar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
+.prof{position:relative;height:230px;border:1px solid var(--line);background:var(--panel2)}.prof svg{position:absolute;inset:0;width:100%;height:100%}
+</style>
+<section class="view band" id="v-fases"><div class="wrap">
+  <h2>Estado de carga por fase</h2>
+  <div id="carga-out"><p class="mute">Carga los datos de un centro para ver la carga de cada fase.</p></div>
+  <div id="chk-mini" style="margin:10px 0 26px"></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Contadores por fase</h2>
+    <div class="row"><input type="text" id="q" placeholder="Buscar contador" aria-label="Buscar contador"><button id="b-csv" type="button">Exportar resultados CSV</button></div></div>
+  <div id="fases-out"><p class="mute">Carga datos y pulsa «Calcular fases».</p></div>
+</div></section>
+
+<section class="view band" id="v-equilibrado"><div class="wrap">
+  <h2>Cambios sugeridos para equilibrar</h2>
+  <div class="row" style="margin-bottom:16px">
+    <label class="row small">Ámbito <select id="e-scope"><option value="salida">Dentro de cada salida</option><option value="global">Global (todo el trafo)</option></select></label>
+    <label class="row small">Máx. cambios por grupo <input type="number" id="e-max" value="6" min="1" max="30" style="width:80px"></label>
+    <label class="row small"><input type="checkbox" id="e-skip" checked style="width:22px;height:22px"> No mover contadores de confianza baja</label>
+  </div>
+  <div id="equil-out"><p class="mute">Calcula las fases primero.</p></div>
+</div></section>
+
+<style>
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px}
+.lane{background:var(--panel2);border:1px solid var(--line);min-height:200px;display:flex;flex-direction:column}
+.lane.over{outline:3px solid var(--red)}
+.lane header{padding:10px;border-bottom:3px solid var(--ink);display:grid;gap:6px}
+.lane header input{font-weight:700;font-family:"Inter Tight",Inter,system-ui,sans-serif}
+.card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;align-items:center;margin:6px 8px 0;padding:6px 8px;background:var(--bg);border:1px solid var(--line);cursor:grab;font-size:14px}
+.card select{grid-column:1/-1;min-height:32px;font-size:13px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;font-size:12px;text-align:center}
+.mini span{padding:2px 0;color:#fff}
+</style>
+<section class="view band" id="v-salidas"><div class="wrap">
+  <h2>Salidas de la red de baja tensión</h2>
+  <div class="row" style="margin-bottom:14px">
+    <label class="row small">Número de salidas del cuadro <input type="number" id="s-num" min="1" max="24" value="4" style="width:80px"></label>
+    <button id="b-sal" type="button">Aplicar</button>
+    <input type="text" id="q2" placeholder="Buscar contador" aria-label="Buscar contador en salidas">
+    <button id="b-sal-topo" type="button">Crear salidas desde la topología</button><button id="b-sal-undo" type="button" hidden>Deshacer</button>
+    <span class="small mute">Arrastra cada contador a su salida o elige la salida en su desplegable.</span>
+  </div>
+  <div id="sal-out"><p class="mute">Calcula las fases primero.</p></div>
+</div></section>
+<style>
+.tsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:2px;background:var(--line);border:1px solid var(--line);margin-bottom:16px}.tsum div{background:var(--panel2);padding:8px 12px}.tsum b{display:block;font:700 22px "Inter Tight",Inter,system-ui,sans-serif}.tsum span{font-size:13px;color:var(--mute)}
+.ttree{border:1px solid var(--line);padding:8px 10px;background:var(--panel2)}
+.ttree details>summary{list-style:none;cursor:pointer}.ttree details>summary::-webkit-details-marker{display:none}
+.ttree details>summary .tw::before{content:"▸";display:inline-block;width:14px;color:var(--mute)}.ttree details[open]>summary .tw::before{content:"▾"}
+.trow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:5px 6px;border-bottom:1px solid var(--line);font-size:14px;min-height:36px}
+.trow .tid{font-weight:600;overflow-wrap:anywhere}.trow.sw .tid{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:16px}
+.kids{margin-left:18px;border-left:2px solid var(--ink);padding-left:6px}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:3px;padding:0 5px;white-space:nowrap;color:var(--mute)}.tag.warn{border-color:var(--red);color:var(--red)}
+</style>
+<section class="view band" id="v-topologia"><div class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Topología de la red PRIME</h2>
+    <label class="row small"><input type="checkbox" id="t-weak" style="width:22px;height:22px"> Ver solo contadores lejanos o con fallos</label></div>
+  <p class="small mute" style="margin-top:0">Cada switch es un contador que repite la señal PLC para los que cuelgan de él. Las ramas que salen del concentrador suelen corresponder a las salidas del cuadro de baja tensión.</p>
+  <div id="topo-out"><p class="mute">Carga una carpeta que incluya el informe S11 (topología).</p></div>
+</div></section>
+
+<section class="view band" id="v-usuarios"><div class="wrap">
+  <h2>Usuarios</h2>
+  <p class="small mute" style="margin-top:0">Los administradores crean centros, cambian supervisores, salidas y correcciones de fase, y gestionan usuarios. Los usuarios de consulta ven todo pero no pueden cambiar nada. Cada uno abre en su ordenador la carpeta con los datos de los contadores: esos datos no se suben al servidor.</p>
+  <form id="usr-form" class="box">
+    <h3>Nuevo usuario</h3>
+    <div class="ctform">
+      <label>Usuario *<input type="text" id="usr-user" required pattern="[A-Za-z0-9._@\-]{3,40}" autocomplete="off"></label>
+      <label>Nombre<input type="text" id="usr-name" autocomplete="off"></label>
+      <label>Rol<select id="usr-rol"><option value="consulta">Consulta</option><option value="admin">Administrador</option></select></label>
+      <label>Contraseña temporal * (mín. 10)<input type="text" id="usr-pass" required minlength="10" autocomplete="off"><button type="button" id="usr-gen" style="min-height:36px;font-size:14px">Generar</button></label>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="pri" type="submit">Crear usuario</button></div>
+  </form>
+  <p class="small" id="usr-msg" aria-live="polite"></p>
+  <div id="usr-out"></div>
+</div></section>
+</main>
+
+<style>
+dialog{border:1px solid var(--ink);background:var(--bg);color:var(--ink);max-width:min(680px,92vw);width:100%;padding:20px}
+dialog textarea{width:100%;height:240px;font:13px ui-monospace,monospace;background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+footer{border-top:1px solid var(--line)}
+</style>
+<style>
+.job{position:fixed;left:16px;bottom:16px;z-index:40;width:min(440px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:var(--bg);border:1px solid var(--ink);border-top:6px solid var(--ink);box-shadow:0 8px 30px rgb(0 0 0/.25);padding:14px 16px;font-size:14px}
+.job.ok{border-top-color:var(--ok)}.job.warn{border-top-color:var(--red)}
+.job h3{font-size:16px;margin:0 28px 8px 0}.job .x{position:absolute;top:8px;right:8px;min-height:32px;padding:0 10px}
+.job .bar{height:8px;background:var(--panel2);border:1px solid var(--line)}.job .bar i{display:block;height:100%;background:var(--ink);transition:width .15s}
+.job.ok .bar i{background:var(--ok)}.job.warn .bar i{background:var(--red)}
+.job ol{list-style:none;margin:10px 0 0;padding:0}.job ol li{display:flex;gap:8px;align-items:center;padding:2px 0;color:var(--mute)}
+.job ol li i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex:none}
+.job ol li.run{color:var(--ink);font-weight:600}.job ol li.run i{border-color:var(--ink);border-top-color:transparent;animation:spin .8s linear infinite}
+.job ol li.done{color:var(--ink)}.job ol li.done i{background:var(--ok);border-color:var(--ok)}
+.job ol li span{margin-left:auto;font-weight:400;color:var(--mute)}
+.job ul{margin:10px 0 0;padding-left:18px}.job ul li{margin:4px 0}.job .w{color:var(--red)}.job .ok{color:var(--ok)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.job.min{width:auto;max-width:calc(100vw - 32px);padding:8px 44px 8px 12px;cursor:pointer}.job.min>*:not(h3):not(.x){display:none!important}.job.min h3{margin:0;font-size:14px}
+</style>
+<section id="job" class="job" hidden role="status" aria-live="polite">
+  <button type="button" class="x" id="job-close" aria-label="Cerrar">✕</button>
+  <h3 id="job-t">Procesando…</h3>
+  <div class="bar" id="job-bar"><i></i></div>
+  <div class="small mute" id="job-file" style="margin-top:4px;overflow-wrap:anywhere"></div>
+  <ol id="job-steps"></ol>
+  <div id="job-sum"></div>
+  <div class="acts" id="job-acts" hidden style="margin-top:10px"><button type="button" id="job-chk">Ver qué falta</button><button type="button" id="job-fases">Ver fases</button><button type="button" id="job-close2">Cerrar</button></div>
+</section>
+<dialog id="pw-dlg"><form id="pw-form"><h3>Cambiar contraseña</h3><p class="small" id="pw-forced" hidden>Es tu primer acceso o te han dado una contraseña temporal: elige una nueva para continuar.</p>
+<div style="display:grid;gap:10px;margin-top:10px"><label class="small">Contraseña actual<input type="password" id="pw-old" required autocomplete="current-password" style="width:100%"></label>
+<label class="small">Nueva contraseña (mínimo 10 caracteres)<input type="password" id="pw-new" required minlength="10" autocomplete="new-password" style="width:100%"></label>
+<label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
+<p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
+<dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.11.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+
+<script>
+// ===== Núcleo de cálculo (sin DOM) =====
+const PH = ['L1', 'L2', 'L3'];
+
+function num(s) {
+  if (s == null || s === '') return NaN;
+  return parseFloat(String(s).replace(',', '.'));
+}
+
+// Fh STG "20161201010000000W" o "2016-12-01 01:00" -> minutos (hora local ingenua)
+function parseFh(s) {
+  if (!s) return NaN;
+  const d = String(s).replace(/\D/g, '');
+  if (d.length < 10) return NaN;
+  const y = +d.slice(0, 4), mo = +d.slice(4, 6), da = +d.slice(6, 8), h = +d.slice(8, 10), mi = d.length >= 12 ? +d.slice(10, 12) : 0;
+  const t = Date.UTC(y, mo - 1, da, h, mi);
+  return isNaN(t) ? NaN : t / 60000;
+}
+function fmtMin(m) {
+  const d = new Date(m * 60000);
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+function rowFromAttrs(a) {
+  const r = { t: parseFh(a.Fh || a.fh || a.FH), v: [NaN, NaN, NaN], i: [NaN, NaN, NaN], ai: NaN, pimp: NaN };
+  for (const k in a) {
+    let m = /^L([123])v$/i.exec(k);
+    if (m) { r.v[m[1] - 1] = num(a[k]); continue; }
+    m = /^L([123])i$/i.exec(k);
+    if (m) { r.i[m[1] - 1] = num(a[k]); continue; }
+    if (/^AI$/i.test(k)) r.ai = num(a[k]);
+    else if (/^Pimp$/i.test(k)) r.pimp = num(a[k]);
+  }
+  return r;
+}
+
+// Lector XML de informes STG (atributos planos), rápido y tolerante
+function parseReportXML(text, fileName) {
+  const out = { file: fileName, report: '', cncs: new Set(), rows: [], meterAttrs: {}, topo: {}, macMap: {}, errors: [] };
+  const tagRe = /<(\/?)([A-Za-z_][\w.-]*)([^>]*?)(\/?)>/g;
+  const attRe = /([\w.-]+)\s*=\s*"([^"]*)"/g;
+  let cnc = '', cnt = '', m;
+  while ((m = tagRe.exec(text))) {
+    const close = m[1] === '/', name = m[2], self = m[4] === '/';
+    if (close) {
+      if (name === 'Cnt') cnt = '';
+      else if (name === 'Cnc') cnc = '';
+      continue;
+    }
+    const a = {};
+    let am; attRe.lastIndex = 0;
+    while ((am = attRe.exec(m[3]))) a[am[1]] = am[2];
+    if (name === 'Report') { out.report = a.IdRpt || a.idRpt || out.report; continue; }
+    if (name === 'Cnc') { cnc = a.Id || ''; if (cnc) out.cncs.add(cnc); if (self) cnc = ''; continue; }
+    const isTopo = out.report === 'S11' || name === 'S11';
+    if (!isTopo && cnt) for (const k in a) if (MAC_RE.test(a[k])) out.macMap[normMac(a[k])] = cnt; // relación MAC-contador (S06, etc.)
+    if (name === 'Cnt' && a.Id) for (const k in a) if (k !== 'Id' && MAC_RE.test(a[k])) out.macMap[normMac(a[k])] = a.Id;
+    if (name === 'macListRegDevices') { // S11 estándar STG-DC: un nodo PRIME por MAC
+      if (!out.report) out.report = 'S11';
+      if (a.regEntryID) addTopo(out, a.regEntryID, { Mac: a.regEntryID, Sid: a.regEntrySID, Lsid: a.regEntryLSID, Level: a.regEntryLevel, PrimeState: a.regEntryState, Lnid: a.regEntryLNID });
+      continue;
+    }
+    if (isTopo && /^mac/.test(name)) continue; // macSNA, macListActiveConn, macListSwitchTable...
+    if (name === 'Cnt') { cnt = a.Id || ''; if (isTopo && hasTopoKeys(a)) addTopo(out, cnt, a); if (self) cnt = ''; continue; }
+    if (isTopo) { if (!out.report) out.report = 'S11'; if (hasTopoKeys(a)) addTopo(out, cnt || topoIdFrom(a), a); continue; }
+    if (/^S\d{2}$/.test(name)) {
+      if (!out.report) out.report = name;
+      if (!cnt) continue; // S12 y similares: datos del concentrador
+      if (name === 'S06') { out.meterAttrs[cnt] = a; continue; }
+      const r = rowFromAttrs(a);
+      r.meter = cnt; r.cnc = cnc;
+      if (!isNaN(r.t)) out.rows.push(r);
+    }
+  }
+  if (!out.report) {
+    const fm = /S\d{2}/i.exec(fileName || '');
+    if (fm) out.report = fm[0].toUpperCase();
+  }
+  return out;
+}
+
+const MAC_RE = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i;
+const TOPO_RE = /^(sid|lsid|lnid|level|nivel|mac|padre|parent|snr|rssi|fase|phase|estado|state|switch|idpadre|parentid)$/i;
+function hasTopoKeys(a) { return Object.keys(a).some(k => TOPO_RE.test(k)); }
+function topoIdFrom(a) { return a.Id || a.id || a.Cnt || a.Contador || a.contador || a.Meter || a.Mac || a.mac || ''; }
+function addTopo(out, id, a) { if (!id) return; out.topo[id] = Object.assign(out.topo[id] || {}, a); }
+
+// CSV: contador;fecha_hora;L1v;L2v;L3v;L1i;L2i;L3i;AI;Pimp;concentrador
+function parseCSV(text, fileName) {
+  const out = { file: fileName, report: 'CSV', cncs: new Set(), rows: [], meterAttrs: {}, topo: {}, macMap: {}, errors: [] };
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return out;
+  const cnt = ch => (lines[0].split(ch).length - 1);
+  const sep = cnt('\t') >= Math.max(cnt(';'), cnt(',')) && cnt('\t') > 0 ? '\t' : cnt(';') >= cnt(',') ? ';' : ',';
+  const head = lines[0].split(sep).map(h => h.trim().toLowerCase());
+  const idx = names => head.findIndex(h => names.includes(h));
+  const ci = idx(['contador', 'identificador', 'identifier', 'meter', 'cnt', 'id']), ti = idx(['fecha_hora', 'fecha', 'fh', 'timestamp']), ki = idx(['concentrador', 'cnc']);
+  if (ti < 0 && head.some(h => TOPO_RE.test(h))) { // CSV de topología exportado del concentrador
+    out.report = head.some(h => /^(sid|lsid|level|nivel|padre|parent)$/.test(h)) ? 'S11 (CSV)' : 'Tabla MAC–contador';
+    for (let n = 1; n < lines.length; n++) {
+      const c = lines[n].split(sep), a = {};
+      head.forEach((h, j) => a[h] = (c[j] || '').trim());
+      addTopo(out, ci >= 0 ? a[head[ci]] : topoIdFrom(a), a);
+    }
+    return out;
+  }
+  if (ci < 0 || ti < 0) { out.errors.push('Faltan columnas contador / fecha_hora'); return out; }
+  for (let n = 1; n < lines.length; n++) {
+    const c = lines[n].split(sep);
+    const a = { Fh: c[ti] };
+    head.forEach((h, j) => { if (j !== ci && j !== ti && j !== ki) a[h] = c[j]; });
+    const r = rowFromAttrs(a);
+    r.meter = (c[ci] || '').trim(); r.cnc = ki >= 0 ? (c[ki] || '').trim() : '';
+    if (r.cnc) out.cncs.add(r.cnc);
+    if (r.meter && !isNaN(r.t)) out.rows.push(r);
+  }
+  return out;
+}
+
+// Construye el conjunto de datos a partir de los informes leídos
+function buildDataset(parsed, bucket) {
+  const ds = { meters: new Map(), cncs: new Set(), s06: {} };
+  const get = (id, cnc) => {
+    let o = ds.meters.get(id);
+    if (!o) { o = { id, cnc: '', s: new Map(), aiSum: 0, aiDays: new Set(), pSum: 0, pN: 0, iSum: [0, 0, 0], iN: [0, 0, 0] }; ds.meters.set(id, o); }
+    if (cnc && !o.cnc) o.cnc = cnc;
+    return o;
+  };
+  for (const p of parsed) {
+    p.cncs.forEach(c => ds.cncs.add(c));
+    Object.assign(ds.s06, p.meterAttrs);
+    for (const id in p.meterAttrs) get(id, '');
+    for (const r of p.rows) {
+      const o = get(r.meter, r.cnc);
+      if (!isNaN(r.ai)) { o.aiSum += r.ai; o.aiDays.add(Math.floor(r.t / 1440)); }
+      if (!isNaN(r.pimp)) { o.pSum += r.pimp; o.pN++; }
+      for (let k = 0; k < 3; k++) if (!isNaN(r.i[k])) { o.iSum[k] += r.i[k]; o.iN[k]++; }
+      if (r.v.some(x => !isNaN(x)) || r.i.some(x => !isNaN(x))) {
+        const key = Math.round(r.t / bucket) * bucket;
+        let b = o.s.get(key);
+        if (!b) { b = { v: [0, 0, 0], n: [0, 0, 0], i: [0, 0, 0], ni: [0, 0, 0] }; o.s.set(key, b); }
+        for (let k = 0; k < 3; k++) {
+          if (!isNaN(r.v[k]) && r.v[k] > 50) { b.v[k] += r.v[k]; b.n[k]++; }
+          if (!isNaN(r.i[k]) && r.i[k] >= 0) { b.i[k] += r.i[k]; b.ni[k]++; }
+        }
+      }
+    }
+  }
+  for (const o of ds.meters.values()) {
+    let n3 = 0, n1 = 0;
+    for (const b of o.s.values()) {
+      for (let k = 0; k < 3; k++) { b.v[k] = b.n[k] ? b.v[k] / b.n[k] : NaN; b.i[k] = b.ni[k] ? b.i[k] / b.ni[k] : NaN; }
+      if (!isNaN(b.v[0]) || !isNaN(b.v[1]) || !isNaN(b.v[2])) n1++;
+      if (!isNaN(b.v[1]) && !isNaN(b.v[2])) n3++;
+    }
+    o.nSamples = n1;
+    o.tri = n1 > 0 && n3 / n1 > 0.5 || (o.iN[1] > 0 && o.iN[2] > 0);
+  }
+  return ds;
+}
+
+// Candidatos a supervisor: trifásicos, fuera de la red PLC y con la mayor corriente (mide todo el trafo)
+function supervisorCandidates(ds, cnc, topo) {
+  const meanI = o => [0, 1, 2].reduce((s, k) => s + (o.iN[k] ? o.iSum[k] / o.iN[k] : 0), 0);
+  const score = o => (topo && topo.supHint === o.id ? 1e9 : 0) + (topo && topo.nodes.size && !topo.nodes.has(o.id) ? 1e6 : 0) + meanI(o) * 100 + o.nSamples / 1e4;
+  return [...ds.meters.values()].filter(o => o.tri && (!cnc || !o.cnc || o.cnc === cnc)).sort((a, b) => score(b) - score(a)).map(o => o.id);
+}
+function supervisorReason(ds, id, topo) {
+  if (!id) return '';
+  if (topo && topo.supHint === id) return topo.supWhy;
+  const o = ds.meters.get(id); if (!o) return '';
+  const all = [...ds.meters.values()], meanI = x => [0, 1, 2].reduce((s, k) => s + (x.iN[k] ? x.iSum[k] / x.iN[k] : 0), 0);
+  const top = all.filter(x => x.id !== id).reduce((m, x) => Math.max(m, meanI(x)), 0), mine = meanI(o);
+  const r = ['es trifásico con tensión en las tres fases'];
+  if (topo && topo.nodes.size && !topo.nodes.has(id)) r.push('no está en la red PLC (S11)');
+  if (mine > 0 && mine > top * 2) r.push(`su corriente media (${mine.toFixed(0)} A) es ${Math.round(mine / Math.max(top, 0.1))} veces la del mayor cliente`);
+  return r.join(', ');
+}
+
+function pearson(a, b) {
+  const n = a.length; if (n < 3) return NaN;
+  let sa = 0, sb = 0; for (let i = 0; i < n; i++) { sa += a[i]; sb += b[i]; }
+  const ma = sa / n, mb = sb / n; let num = 0, da = 0, db = 0;
+  for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; num += x * y; da += x * x; db += y * y; }
+  return da && db ? num / Math.sqrt(da * db) : NaN;
+}
+
+// Carga media por fase de un contador según el modo elegido
+function meterLoad(o, mode) {
+  if (mode === 'i') {
+    const v = [0, 1, 2].map(k => o.iN[k] ? o.iSum[k] / o.iN[k] : 0);
+    return o.tri ? v : [v[0] || v[1] || v[2], 0, 0];
+  }
+  let tot = 0;
+  if (mode === 'ai') tot = o.aiDays.size ? o.aiSum / o.aiDays.size / 1000 : 0; // kWh/día
+  if (mode === 'pimp') tot = o.pN ? o.pSum / o.pN / 1000 : 0; // kW
+  return o.tri ? [tot / 3, tot / 3, tot / 3] : [tot, 0, 0];
+}
+function autoLoadMode(ds) {
+  let i = 0, ai = 0, p = 0;
+  for (const o of ds.meters.values()) { if (o.iN[0] + o.iN[1] + o.iN[2]) i++; if (o.aiDays.size) ai++; if (o.pN) p++; }
+  if (i >= ai && i >= p && i) return 'i';
+  if (ai >= p && ai) return 'ai';
+  return p ? 'pimp' : 'i';
+}
+const LOAD_UNIT = { i: 'A', ai: 'kWh/día', pimp: 'kW' };
+
+// ---- Método V: tensión de cada contador frente a las fases del supervisor ----
+function methodVoltage(ds, sup, monos) {
+  const out = {}; const ref = new Map();
+  for (const [k, b] of sup.s) if (b.v.every(x => !isNaN(x))) {
+    const c = (b.v[0] + b.v[1] + b.v[2]) / 3; ref.set(k, [b.v[0] - c, b.v[1] - c, b.v[2] - c, c]);
+  }
+  for (const o of monos) {
+    const r = { phase: '', conf: 'sin datos', corr: [NaN, NaN, NaN], n: 0 };
+    const x = [], y = [[], [], []];
+    for (const [k, b] of o.s) {
+      const rf = ref.get(k); if (!rf) continue;
+      const v = !isNaN(b.v[0]) ? b.v[0] : !isNaN(b.v[1]) ? b.v[1] : b.v[2];
+      if (isNaN(v)) continue;
+      x.push(v - rf[3]); y[0].push(rf[0]); y[1].push(rf[1]); y[2].push(rf[2]);
+    }
+    r.n = x.length;
+    if (r.n >= 12) {
+      r.corr = y.map(a => pearson(x, a));
+      const ord = [0, 1, 2].filter(k => !isNaN(r.corr[k])).sort((a, b) => r.corr[b] - r.corr[a]);
+      if (ord.length) {
+        const best = r.corr[ord[0]], second = ord.length > 1 ? r.corr[ord[1]] : -1, margin = best - second;
+        r.phase = PH[ord[0]];
+        r.conf = r.n >= 48 && best >= 0.5 && margin >= 0.2 ? 'alta' : best >= 0.3 && margin >= 0.1 ? 'media' : 'baja';
+      }
+    }
+    out[o.id] = r;
+  }
+  return { res: out, samples: ref.size };
+}
+
+// ---- Método I: balance de corrientes (lo que mide el supervisor en cada fase = suma de sus contadores) ----
+function methodCurrent(ds, sup, monos, tris, init) {
+  const keys = [...sup.s.keys()].filter(k => sup.s.get(k).i.every(x => !isNaN(x))).sort((a, b) => a - b);
+  const T = keys.length, out = {};
+  if (T < 24) return { res: out, samples: T };
+  const R = [0, 1, 2].map(p => Float64Array.from(keys, k => sup.s.get(k).i[p]));
+  const series = o => {
+    const x = new Float64Array(T); let s = 0, n = 0;
+    keys.forEach((k, t) => { const b = o.s.get(k); const v = b ? b.i : null; x[t] = NaN; if (v) for (let q = 0; q < 3; q++) if (!isNaN(v[q])) { x[t] = isNaN(x[t]) ? v[q] : x[t]; } if (!isNaN(x[t])) { s += x[t]; n++; } });
+    return { x, n, mean: n ? s / n : 0 };
+  };
+  for (const o of tris) {
+    keys.forEach((k, t) => { const b = o.s.get(k); for (let p = 0; p < 3; p++) { const v = b && !isNaN(b.i[p]) ? b.i[p] : (o.iN[p] ? o.iSum[p] / o.iN[p] : 0); R[p][t] -= v; } });
+  }
+  const X = [], ids = [];
+  for (const o of monos) {
+    const s = series(o);
+    if (s.n < T * 0.5 || s.mean <= 0) { out[o.id] = { phase: '', conf: 'sin datos', rel: NaN, n: s.n }; continue; }
+    for (let t = 0; t < T; t++) if (isNaN(s.x[t])) s.x[t] = s.mean;
+    X.push(s.x); ids.push(o.id);
+  }
+  const M = X.length, asg = new Int8Array(M), xx = new Float64Array(M);
+  const dot = (a, b) => { let s = 0; for (let t = 0; t < T; t++) s += a[t] * b[t]; return s; };
+  for (let m = 0; m < M; m++) {
+    xx[m] = dot(X[m], X[m]);
+    const ip = init && init[ids[m]] ? PH.indexOf(init[ids[m]]) : -1;
+    asg[m] = ip >= 0 ? ip : [0, 1, 2].reduce((a, p) => pearson(X[m], R[p]) > pearson(X[m], R[a]) ? p : a, 0);
+    const r = R[asg[m]], x = X[m]; for (let t = 0; t < T; t++) r[t] -= x[t];
+  }
+  for (let pass = 0; pass < 25; pass++) {
+    let moved = 0;
+    for (let m = 0; m < M; m++) {
+      const a = asg[m], x = X[m], da = dot(x, R[a]);
+      let bq = -1, bd = 0;
+      for (let q = 0; q < 3; q++) if (q !== a) { const d = 2 * xx[m] + 2 * (da - dot(x, R[q])); if (d < bd) { bd = d; bq = q; } }
+      if (bq >= 0) { const ra = R[a], rq = R[bq]; for (let t = 0; t < T; t++) { ra[t] += x[t]; rq[t] -= x[t]; } asg[m] = bq; moved++; }
+    }
+    if (!moved) break;
+  }
+  for (let m = 0; m < M; m++) {
+    const a = asg[m], x = X[m], da = dot(x, R[a]);
+    let rel = Infinity;
+    for (let q = 0; q < 3; q++) if (q !== a) rel = Math.min(rel, (2 * xx[m] + 2 * (da - dot(x, R[q]))) / xx[m]);
+    out[ids[m]] = { phase: PH[a], rel, n: T, conf: rel >= 1 ? 'alta' : rel >= 0.4 ? 'media' : 'baja' };
+  }
+  return { res: out, samples: T };
+}
+
+// ---- Método G: agrupación de las tensiones de los contadores entre sí (no necesita supervisor) ----
+function methodCluster(ds, sup, monos) {
+  const out = {};
+  const cnt = new Map();
+  for (const o of monos) for (const [k, b] of o.s) if (!isNaN(b.v[0]) || !isNaN(b.v[1]) || !isNaN(b.v[2])) cnt.set(k, (cnt.get(k) || 0) + 1);
+  const cand = monos.filter(o => o.nSamples >= 24);
+  const keys = [...cnt.keys()].filter(k => cnt.get(k) >= cand.length * 0.7).sort((a, b) => a - b);
+  const T = keys.length;
+  if (T < 24 || cand.length < 6) return { res: out, samples: T };
+  const vOf = (o, k) => { const b = o.s.get(k); if (!b) return NaN; return !isNaN(b.v[0]) ? b.v[0] : !isNaN(b.v[1]) ? b.v[1] : b.v[2]; };
+  const common = keys.map(k => { let s = 0, n = 0; for (const o of cand) { const v = vOf(o, k); if (!isNaN(v)) { s += v; n++; } } return n ? s / n : 0; });
+  const Z = [], ids = [];
+  for (const o of cand) {
+    const z = new Float64Array(T); let s = 0, n = 0;
+    keys.forEach((k, t) => { const v = vOf(o, k); z[t] = isNaN(v) ? NaN : v - common[t]; if (!isNaN(z[t])) { s += z[t]; n++; } });
+    if (n < T * 0.6) continue;
+    const mu = s / n; let ss = 0;
+    for (let t = 0; t < T; t++) { z[t] = isNaN(z[t]) ? 0 : z[t] - mu; ss += z[t] * z[t]; }
+    const sd = Math.sqrt(ss) || 1; for (let t = 0; t < T; t++) z[t] /= sd;
+    Z.push(z); ids.push(o.id);
+  }
+  const N = Z.length; if (N < 6) return { res: out, samples: T };
+  const dot = (a, b) => { let s = 0; for (let t = 0; t < T; t++) s += a[t] * b[t]; return s; };
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let best = null;
+  for (let rs = 0; rs < 6; rs++) {
+    const C = [Float64Array.from(Z[Math.floor(rnd() * N)])];
+    while (C.length < 3) { // k-means++ con distancia 1 - similitud
+      const d = Z.map(z => Math.max(0, 1 - Math.max(...C.map(c => dot(z, c) / (Math.sqrt(dot(c, c)) || 1)))));
+      let s = d.reduce((a, b) => a + b, 0) * rnd(), i = 0; while (i < N - 1 && (s -= d[i]) > 0) i++;
+      C.push(Float64Array.from(Z[i]));
+    }
+    let lab = new Int8Array(N), sims = [];
+    for (let it = 0; it < 40; it++) {
+      const norms = C.map(c => Math.sqrt(dot(c, c)) || 1);
+      let ch = 0;
+      sims = Z.map((z, i) => { const s = C.map((c, j) => dot(z, c) / norms[j]); const j = s.indexOf(Math.max(...s)); if (j !== lab[i]) { lab[i] = j; ch++; } return s; });
+      for (let j = 0; j < 3; j++) { C[j].fill(0); for (let i = 0; i < N; i++) if (lab[i] === j) for (let t = 0; t < T; t++) C[j][t] += Z[i][t]; }
+      if (!ch && it) break;
+    }
+    const score = sims.reduce((a, s, i) => a + s[lab[i]], 0);
+    if (!best || score > best.score) best = { score, lab: lab.slice(), sims, C: C.map(c => c.slice()) };
+  }
+  // Etiquetar los grupos con las fases del supervisor (si tiene tensión)
+  let perm = [0, 1, 2], labeled = false;
+  if (sup) {
+    const sr = [0, 1, 2].map(p => keys.map(k => { const b = sup.s.get(k); if (!b || b.v.some(isNaN)) return NaN; return b.v[p] - (b.v[0] + b.v[1] + b.v[2]) / 3; }));
+    const ok = keys.map((k, t) => !isNaN(sr[0][t]));
+    if (ok.filter(Boolean).length >= 24) {
+      const cc = best.C.map(c => [0, 1, 2].map(p => { const a = [], b = []; for (let t = 0; t < T; t++) if (ok[t]) { a.push(c[t]); b.push(sr[p][t]); } return pearson(a, b); }));
+      const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+      perm = perms.reduce((bp, pm) => pm.reduce((s, p, j) => s + cc[j][p], 0) > bp.reduce((s, p, j) => s + cc[j][p], 0) ? pm : bp);
+      labeled = true;
+    }
+  }
+  for (let i = 0; i < N; i++) {
+    const s = best.sims[i].slice().sort((a, b) => b - a), j = best.lab[i];
+    const margin = s[0] - s[1];
+    out[ids[i]] = { phase: PH[perm[j]], sim: s[0], margin, n: T, conf: s[0] >= 0.4 && margin >= 0.25 ? 'alta' : margin >= 0.1 ? 'media' : 'baja' };
+  }
+  return { res: out, samples: T, labeled };
+}
+
+
+// ===== Topología PRIME (S11) =====
+const TGET = {
+  mac: ['mac', 'eui48'], sid: ['sid'], lsid: ['lsid'], level: ['level', 'nivel', 'lvl'],
+  parent: ['padre', 'parent', 'idpadre', 'parentid', 'switch'], snr: ['snr', 'rssi', 'señal', 'senal', 'signal', 'calidad', 'cinr'],
+  phase: ['fase', 'phase'], state: ['estado', 'state', 'status']
+};
+function tget(a, key) {
+  for (const k in a) if (TGET[key].includes(k.toLowerCase())) return String(a[k]).trim();
+  return '';
+}
+const normMac = m => String(m || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+function normPhase(p) {
+  const x = String(p || '').trim().toUpperCase();
+  if (/^(L?1|R|A)$/.test(x)) return 'L1';
+  if (/^(L?2|S|B)$/.test(x)) return 'L2';
+  if (/^(L?3|T|C)$/.test(x)) return 'L3';
+  return '';
+}
+function buildTopo(parsed, cncIds) {
+  const raw = {}, keys = new Set(), macToId = new Map(), info = new Map(); let supHint = '', supWhy = ''; const noPlc = [];
+  for (const p of parsed) {
+    for (const m in (p.macMap || {})) macToId.set(m, p.macMap[m]);
+    for (const id in (p.topo || {})) {
+      const a = p.topo[id], m = tget(a, 'mac');
+      if (m && MAC_RE.test(m) && !MAC_RE.test(id)) macToId.set(normMac(m), id);
+      if (!['sid', 'lsid', 'level', 'parent'].some(k => tget(a, k) !== '')) { // fila de la tabla de contadores
+        const g = re => { for (const k in a) if (re.test(k)) return String(a[k]).trim(); return ''; };
+        info.set(id, { estado: g(/^(estado|status)$/i), act: num(g(/tiempo|active|act\./i)), ultima: g(/ltima|last/i), modelo: g(/^(modelo|model)$/i), mac: m });
+        if (/^supervisor$/i.test(m)) { supHint = id; supWhy = 'en la tabla de contadores figura como SUPERVISOR en lugar de MAC'; }
+        else if (!MAC_RE.test(m || '')) noPlc.push(id);
+      }
+    }
+  }
+  const structural = a => ['sid', 'lsid', 'level', 'parent'].some(k => tget(a, k) !== '');
+  let macOnly = 0;
+  for (const p of parsed) for (const id0 in (p.topo || {})) {
+    const a = p.topo[id0]; if (!structural(a)) continue; // fila solo de relación MAC-contador
+    let id = id0;
+    if (MAC_RE.test(id0)) { const mapped = macToId.get(normMac(id0)); if (mapped) id = mapped; else macOnly++; }
+    raw[id] = Object.assign(raw[id] || {}, a); Object.keys(a).forEach(k => keys.add(k));
+  }
+  const nodes = new Map(), byMac = new Map(), byLsid = new Map();
+  for (const id in raw) {
+    const a = raw[id], lsidS = tget(a, 'lsid'), lsid = lsidS === '' ? NaN : parseInt(lsidS, /^0x/i.test(lsidS) ? 16 : 10);
+    const n = { id, info: info.get(id) || null, mac: tget(a, 'mac'), sid: tget(a, 'sid'), lsid, levelRaw: tget(a, 'level'), parentRaw: tget(a, 'parent'), snr: num(tget(a, 'snr')), phase: normPhase(tget(a, 'phase')), state: tget(a, 'state'), parent: null, children: [], isSwitch: lsid > 0 && lsid < 255 };
+    nodes.set(id, n);
+    if (n.mac) byMac.set(normMac(n.mac), id);
+    if (n.isSwitch) byLsid.set(n.lsid, id);
+  }
+  const cnc = new Set([...(cncIds || [])].map(x => String(x).toLowerCase()));
+  let resolved = 0;
+  for (const n of nodes.values()) {
+    let par = null;
+    if (n.parentRaw) {
+      const pr = n.parentRaw, low = pr.toLowerCase();
+      if (cnc.has(low) || /^(0|base|concentrador|dc|bn)$/.test(low)) par = 'BASE';
+      else if (nodes.has(pr)) par = pr;
+      else if (byMac.has(normMac(pr))) par = byMac.get(normMac(pr));
+    } else if (n.sid !== '') {
+      const sid = parseInt(n.sid, /^0x/i.test(n.sid) ? 16 : 10);
+      if (sid === 0) par = 'BASE'; else if (byLsid.has(sid)) par = byLsid.get(sid);
+    }
+    if (par === n.id) par = null;
+    n.parent = par; if (par) resolved++;
+  }
+  const baseKids = [];
+  for (const n of nodes.values()) {
+    if (n.parent === 'BASE') baseKids.push(n.id);
+    else if (n.parent && nodes.has(n.parent)) { nodes.get(n.parent).children.push(n.id); nodes.get(n.parent).isSwitch = true; }
+  }
+  const depth = id => { let d = 0, n = nodes.get(id), guard = 0; while (n && n.parent && n.parent !== 'BASE' && guard++ < 64) { d++; n = nodes.get(n.parent); } return n && n.parent === 'BASE' ? d : NaN; };
+  let maxLevel = 0;
+  for (const n of nodes.values()) {
+    n.depth = depth(n.id);
+    n.level = n.levelRaw !== '' && !isNaN(+n.levelRaw) ? +n.levelRaw : n.depth;
+    if (!isNaN(n.level)) maxLevel = Math.max(maxLevel, n.level);
+  }
+  if (!supHint && noPlc.length === 1) { supHint = noPlc[0]; supWhy = 'es el único contador de la tabla sin MAC PLC (va conectado al concentrador por puerto serie)'; }
+  const notInTopo = [...info.entries()].filter(([id, x]) => !nodes.has(id) && MAC_RE.test(x.mac || '')).map(([id, x]) => ({ id, ...x }));
+  return { nodes, baseKids, resolved, keys: [...keys], maxLevel, macOnly, mapped: nodes.size - macOnly, info, notInTopo, supHint, supWhy, noPlc, orphans: [...nodes.values()].filter(n => !n.parent || isNaN(n.depth)).map(n => n.id) };
+}
+// Rama principal (switch colgado del concentrador) de cada nodo
+function topoBranch(topo, id) {
+  let n = topo.nodes.get(id), guard = 0;
+  if (!n || isNaN(n.depth)) return '';
+  while (n.parent !== 'BASE' && guard++ < 64) n = topo.nodes.get(n.parent);
+  return n.id === id && !n.isSwitch ? 'BASE' : n.id;
+}
+// Método T: la fase de sus vecinos en la red PLC (padre, hermanos e hijos)
+function methodTopo(topo, phaseOf) {
+  const out = {};
+  for (const n of topo.nodes.values()) {
+    const nb = [];
+    if (n.parent && n.parent !== 'BASE') { nb.push(n.parent); nb.push(...topo.nodes.get(n.parent).children); }
+    nb.push(...n.children);
+    const v = [0, 0, 0]; let c = 0;
+    for (const x of new Set(nb)) { if (x === n.id) continue; const p = PH.indexOf(phaseOf(x)); if (p >= 0) { v[p]++; c++; } }
+    if (!c) continue;
+    const b = v.indexOf(Math.max(...v)), share = v[b] / c;
+    out[n.id] = { phase: PH[b], n: c, share, conf: c >= 3 && share >= 0.75 ? 'media' : 'baja' };
+  }
+  return out;
+}
+
+const CONF_W = { alta: 3, media: 2, baja: 0.5 };
+function analyze(ds, cnc, supId, mode, overrides, methods, topo) {
+  methods = methods || { V: true, I: true, G: true, T: true, P: true };
+  const sup = ds.meters.get(supId) || null;
+  const res = { sup: supId, cnc, mode, unit: LOAD_UNIT[mode], meters: [], supLoad: sup ? meterLoad(sup, mode) : [0, 0, 0], supSamples: 0, stats: {} };
+  const all = [...ds.meters.values()].filter(o => o.id !== supId && (!cnc || !o.cnc || o.cnc === cnc));
+  const monos = all.filter(o => !o.tri), tris = all.filter(o => o.tri);
+  const R = {};
+  if (topo && methods.P !== false) {
+    const P = {}; for (const n of topo.nodes.values()) if (n.phase) P[n.id] = { phase: n.phase, conf: 'alta' };
+    if (Object.keys(P).length) { R.P = P; res.stats.P = { samples: Object.keys(P).length }; }
+  }
+  if (methods.V && sup) { const m = methodVoltage(ds, sup, monos); R.V = m.res; res.stats.V = { samples: m.samples }; res.supSamples = m.samples; }
+  if (methods.G) { const m = methodCluster(ds, sup, monos); R.G = m.res; res.stats.G = { samples: m.samples, labeled: m.labeled }; }
+  if (methods.I && sup) {
+    const init = {}; for (const o of monos) { const v = R.V?.[o.id], g = R.G?.[o.id]; init[o.id] = v && v.conf !== 'baja' && v.phase ? v.phase : g?.phase || ''; }
+    const m = methodCurrent(ds, sup, monos, tris, init); R.I = m.res; res.stats.I = { samples: m.samples };
+  }
+  if (!res.supSamples) res.supSamples = res.stats.G?.samples || res.stats.I?.samples || 0;
+  res.methods = Object.keys(R);
+  if (topo) for (const id of topo.nodes.keys()) if (id !== supId && !ds.meters.has(id)) all.push({ id, tri: false, nSamples: 0, s: new Map(), aiDays: new Set(), aiSum: 0, pSum: 0, pN: 0, iSum: [0, 0, 0], iN: [0, 0, 0], noData: true });
+  for (const o of all) {
+    const r = { id: o.id, tri: o.tri, n: o.nSamples, phase: '', auto: '', conf: 'sin datos', load: meterLoad(o, mode), by: {}, corr: [NaN, NaN, NaN] };
+    if (o.tri) { r.phase = 'RST'; r.conf = 'trifásico'; }
+    else {
+      const votes = [0, 0, 0]; let avail = 0, strong = 0;
+      for (const k of res.methods) {
+        const x = R[k][o.id]; if (!x || !x.phase) continue;
+        r.by[k] = { phase: x.phase, conf: x.conf };
+        votes[PH.indexOf(x.phase)] += CONF_W[x.conf] || 0; avail++; if (x.conf === 'alta') strong++;
+      }
+      if (R.V?.[o.id]) r.corr = R.V[o.id].corr;
+      if (avail) {
+        const best = votes.indexOf(Math.max(...votes)), phs = new Set(Object.values(r.by).map(b => b.phase));
+        r.auto = PH[best];
+        const confident = Object.values(r.by).filter(b => b.conf !== 'baja');
+        if (new Set(confident.map(b => b.phase)).size > 1) r.conf = 'revisar';
+        else if (!confident.length) r.conf = 'baja';
+        else if (phs.size === 1 && strong >= 1 && (avail >= 2 || res.methods.length === 1)) r.conf = 'alta';
+        else r.conf = 'media';
+      }
+      r.phase = r.auto;
+    }
+    if (o.noData) r.noData = true;
+    if (overrides && overrides[o.id]) { r.phase = overrides[o.id]; r.manual = true; }
+    res.meters.push(r);
+  }
+  if (topo && methods.T !== false && topo.resolved) {
+    const byId = new Map(res.meters.map(m => [m.id, m]));
+    const phaseOf = id => { const m = byId.get(id); return m && !m.tri && (m.manual || m.conf === 'alta' || m.conf === 'media') ? m.phase : ''; };
+    const T = methodTopo(topo, phaseOf);
+    for (const m of res.meters) {
+      const t = T[m.id]; if (!t || m.tri) continue;
+      m.by.T = { phase: t.phase, conf: t.conf };
+      if (!m.auto) { m.auto = t.phase; m.conf = 'baja'; m.topoOnly = true; if (!m.manual) m.phase = t.phase; }
+    }
+    res.methods.push('T'); res.stats.T = { samples: topo.resolved };
+  }
+  for (const k of res.methods) {
+    const st = res.stats[k]; let n = 0, ag = 0;
+    for (const m of res.meters) { const b = m.by[k]; if (!b) continue; n++; if (b.phase === m.auto) ag++; }
+    st.n = n; st.agree = ag;
+  }
+  res.meters.sort((a, b) => a.id.localeCompare(b.id));
+  return res;
+}
+
+function phaseLoads(meters) {
+  const L = [0, 0, 0];
+  for (const m of meters) {
+    if (m.tri) { for (let k = 0; k < 3; k++) L[k] += m.load[k]; continue; }
+    const k = PH.indexOf(m.phase); if (k >= 0) L[k] += m.load[0];
+  }
+  return L;
+}
+function imbalance(L) {
+  const mean = (L[0] + L[1] + L[2]) / 3;
+  return mean > 0 ? (Math.max(...L) - mean) / mean * 100 : 0;
+}
+
+// Sugerencias de cambio de fase, por grupo (salida) o global
+function suggest(meters, groupOf, opts) {
+  const maxPer = opts.maxPerGroup || 6, skipLow = opts.skipLow;
+  const groups = new Map();
+  for (const m of meters) { const g = groupOf(m.id); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(m); }
+  const moves = [], byGroup = [];
+  for (const [g, list] of groups) {
+    const cur = list.map(m => ({ ...m }));
+    const before = phaseLoads(cur);
+    for (let it = 0; it < maxPer; it++) {
+      const L = phaseLoads(cur), imb = imbalance(L);
+      const hi = L.indexOf(Math.max(...L)), lo = L.indexOf(Math.min(...L)), d = L[hi] - L[lo];
+      let best = null, bestScore = Infinity;
+      for (const m of cur) {
+        if (m.tri || m.phase !== PH[hi] || m.load[0] <= 0 || m.load[0] >= d) continue;
+        if (skipLow && (m.conf === 'baja' || m.conf === 'revisar' || m.conf === 'sin datos') && !m.manual) continue;
+        const sc = Math.abs(m.load[0] - d / 2);
+        if (sc < bestScore) { bestScore = sc; best = m; }
+      }
+      if (!best) break;
+      const L2 = L.slice(); L2[hi] -= best.load[0]; L2[lo] += best.load[0];
+      const imb2 = imbalance(L2);
+      if (imb - imb2 < 1) break;
+      moves.push({ id: best.id, group: g, from: PH[hi], to: PH[lo], load: best.load[0], gain: imb - imb2 });
+      best.phase = PH[lo];
+    }
+    byGroup.push({ group: g, before, after: phaseLoads(cur), n: list.length });
+  }
+  const after = meters.map(m => { const mv = moves.find(x => x.id === m.id); return mv ? { ...m, phase: mv.to } : m; });
+  return { moves, byGroup, before: phaseLoads(meters), after: phaseLoads(after) };
+}
+
+// ===== Archivos por concentrador (el nombre empieza por su número) =====
+const baseName = p => String(p).split(/[\\/]/).pop();
+function cncFromName(p) {
+  const m = /^([A-Za-z]{2,4}\d{6,})(?=[_\-. ]|$)/.exec(baseName(p));
+  return m ? m[1].toUpperCase() : '';
+}
+function dayFromName(p) {
+  const b = baseName(p), c = cncFromName(b);
+  const m = /(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/.exec(c ? b.slice(c.length) : b);
+  return m ? m[1] + m[2] + m[3] : '';
+}
+function reportFromName(p) { const m = /(?:^|[_\-.])(S\d{2})(?=[_\-.]|$)/i.exec(baseName(p)); return m ? m[1].toUpperCase() : ''; }
+const DATA_RE = /\.(xml|csv|txt|json|gz|zip)$/i;
+// Del FTP llegan sin extensión: se aceptan y se reconocen por su contenido
+const isDataName = n => DATA_RE.test(n) || !/\.[A-Za-z][A-Za-z0-9]{0,4}$/.test(baseName(n));
+// Tipo real por los primeros bytes: gz, zip o texto
+function sniff(u8) { return u8[0] === 0x1f && u8[1] === 0x8b ? 'gz' : u8[0] === 0x50 && u8[1] === 0x4b ? 'zip' : 'text'; }
+function groupByCnc(names) {
+  const g = new Map(), loose = [];
+  for (const n of names) {
+    if (!isDataName(n)) continue;
+    const c = cncFromName(n);
+    if (!c) { loose.push(n); continue; }
+    if (!g.has(c)) g.set(c, []);
+    g.get(c).push(n);
+  }
+  const list = [...g.entries()].map(([cnc, files]) => {
+    const days = files.map(dayFromName).filter(Boolean).sort(), reps = {};
+    files.forEach(f => { const r = reportFromName(f) || '?'; reps[r] = (reps[r] || 0) + 1; });
+    return { cnc, files, first: days[0] || '', last: days[days.length - 1] || '', reps };
+  }).sort((a, b) => a.cnc.localeCompare(b.cnc));
+  return { list, loose };
+}
+// Últimos N días (según la fecha del nombre); los archivos sin fecha se quedan siempre
+function filterRecent(files, days) {
+  if (!days) return files;
+  const ds = files.map(dayFromName).filter(Boolean).sort();
+  if (!ds.length) return files;
+  const l = ds[ds.length - 1], lim = new Date(Date.UTC(+l.slice(0, 4), +l.slice(4, 6) - 1, +l.slice(6, 8) - days + 1));
+  const limS = lim.toISOString().slice(0, 10).replace(/-/g, '');
+  return files.filter(f => { const d = dayFromName(f); return !d || d >= limS; });
+}
+
+// ===== Datos de ejemplo =====
+function genSample() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd());
+  const CNC = 'CIR4621621338', SUP = 'CIR0000000001', days = 14, step = 60, T = days * 24;
+  const start = Date.UTC(2026, 10, 20) / 60000;
+  const meters = [];
+  const phaseW = [0.45, 0.33, 0.22];
+  for (let n = 0; n < 66; n++) {
+    const u = rnd(), p = u < phaseW[0] ? 0 : u < phaseW[0] + phaseW[1] ? 1 : 2;
+    meters.push({ id: 'ZIV00' + String(41000 + n * 7), p, sal: n % 4, base: 0.8 + rnd() * 5, drop: 0.2 + rnd() * 1.2, noise: n === 13 ? 4 : 0.35, tri: false });
+  }
+  for (let n = 0; n < 5; n++) meters.push({ id: 'SAG00' + String(77100 + n * 3), tri: true, sal: n % 4, base: 3 + rnd() * 8, drop: 0.3, noise: 0.3 });
+  const prof = h => 0.45 + 0.35 * Math.max(0, Math.sin((h - 6) / 24 * 2 * Math.PI)) + (h >= 20 && h <= 23 ? 0.5 : 0);
+  const e = [0, 0, 0]; let c = 0;
+  const V = [], I = [];
+  for (let t = 0; t < T; t++) {
+    const h = t % 24; c = 0.9 * c + gauss() * 0.6;
+    const load = [0, 0, 0];
+    for (const m of meters) {
+      m.cur = m.cur || []; const f = prof(h) * (0.7 + 0.6 * rnd());
+      m.cur[t] = m.base * f;
+      if (m.tri) for (let k = 0; k < 3; k++) load[k] += m.cur[t] / 3;
+      else load[m.p] += m.cur[t];
+    }
+    const vv = [0, 1, 2].map(k => { e[k] = 0.85 * e[k] + gauss() * 0.8; return 231 + 1.5 * Math.sin(2 * Math.PI * t / 24) + c + e[k] - load[k] * 0.012; });
+    V.push(vv); I.push(load);
+  }
+  const fh = t => { const d = new Date((start + t * step) * 60000), p = n => String(n).padStart(2, '0'); return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}00000W`; };
+  const files = [];
+  for (let day = 0; day < days; day++) {
+    let x = `<?xml version="1.0" encoding="UTF-8"?>\n<Report IdRpt="S14" IdPet="0" Version="3.4">\n<Cnc Id="${CNC}">\n`;
+    x += `<Cnt Id="${SUP}">\n`;
+    for (let t = day * 24; t < day * 24 + 24; t++) x += `<S14 Fh="${fh(t)}" L1v="${V[t][0].toFixed(1)}" L1i="${I[t][0].toFixed(1)}" L2v="${V[t][1].toFixed(1)}" L2i="${I[t][1].toFixed(1)}" L3v="${V[t][2].toFixed(1)}" L3i="${I[t][2].toFixed(1)}"/>\n`;
+    x += `</Cnt>\n`;
+    for (const m of meters) {
+      if (m.id === 'ZIV0041420') continue; // contador sin datos
+      x += `<Cnt Id="${m.id}">\n`;
+      for (let t = day * 24; t < day * 24 + 24; t++) {
+        if (m.tri) {
+          const a = [0, 1, 2].map(k => V[t][k] - m.drop * m.cur[t] * 0.1 + gauss() * m.noise);
+          x += `<S14 Fh="${fh(t)}" L1v="${a[0].toFixed(1)}" L1i="${(m.cur[t] / 3).toFixed(1)}" L2v="${a[1].toFixed(1)}" L2i="${(m.cur[t] / 3).toFixed(1)}" L3v="${a[2].toFixed(1)}" L3i="${(m.cur[t] / 3).toFixed(1)}"/>\n`;
+        } else {
+          const v = V[t][m.p] - m.drop * m.cur[t] * 0.1 - (m.sal * 0.4) + gauss() * m.noise;
+          x += `<S14 Fh="${fh(t)}" L1v="${v.toFixed(1)}" L1i="${m.cur[t].toFixed(1)}"/>\n`;
+        }
+      }
+      x += `</Cnt>\n`;
+    }
+    x += `</Cnc>\n</Report>\n`;
+    files.push({ name: `S14/${CNC}_S14_${fh(day * 24).slice(0, 8)}.xml`, text: x });
+  }
+  // Topología PRIME de ejemplo (S11): dos switches por salida
+  let lsid = 1, tx = `<?xml version="1.0" encoding="UTF-8"?>\n<Report IdRpt="S11" IdPet="0" Version="3.4">\n<Cnc Id="${CNC}">\n`;
+  const mac = n => '00:80:E1:' + [n >> 16, (n >> 8) & 255, n & 255].map(x => x.toString(16).padStart(2, '0').toUpperCase()).join(':');
+  for (let sl = 0; sl < 4; sl++) {
+    const ms = meters.filter(m => m.sal === sl), mono = ms.filter(m => !m.tri);
+    const sw1 = mono[0], sw2 = mono.find(m => m.p !== sw1.p) || mono[1];
+    sw1.lsid = lsid++; sw1.sid = 0; sw1.lvl = 0; sw2.lsid = lsid++; sw2.sid = sw1.lsid; sw2.lvl = 1;
+    for (const m of ms) {
+      if (m === sw1 || m === sw2) continue;
+      if (rnd() < 0.2) { m.sid = 0; m.lvl = 0; continue; }
+      const same = [sw1, sw2].filter(w => w.p === m.p);
+      const w = same.length && rnd() < 0.8 ? same[0] : (rnd() < 0.5 ? sw1 : sw2);
+      m.sid = w.lsid; m.lvl = w.lvl + 1;
+    }
+  }
+  meters.forEach((m, i) => { tx += `<Cnt Id="${m.id}"><S11 Fh="${fh(0)}" Mac="${mac(4096 + i)}" Sid="${m.sid}" Lsid="${m.lsid || ''}" Lnid="${i + 10}" Level="${m.lvl}" Snr="${Math.max(0, 6 - m.lvl * 1.5 + gauss()).toFixed(0)}"/></Cnt>\n`; });
+  tx += `</Cnc>\n</Report>\n`;
+  files.push({ name: `S11/${CNC}_S11.xml`, text: tx });
+  const truth = {}; meters.forEach(m => truth[m.id] = m.tri ? 'RST' : PH[m.p]);
+  const sal = {}; meters.forEach(m => sal[m.id] = 's' + (m.sal + 1));
+  return { files, truth, sal, cnc: CNC, sup: SUP };
+}
+
+if (typeof module !== 'undefined') module.exports = { isDataName, sniff, cncFromName, dayFromName, groupByCnc, filterRecent, supervisorReason, buildTopo, topoBranch, parseReportXML, parseCSV, buildDataset, supervisorCandidates, analyze, suggest, phaseLoads, imbalance, genSample, autoLoadMode, PH };
+
+</script>
+<script>
+{
+const APP_VERSION = '1.11.0';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const f2 = x => isNaN(x) ? '—' : x.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const PHC = { L1: 'var(--L1)', L2: 'var(--L2)', L3: 'var(--L3)' };
+
+let parsed = [], ds = null, res = null, sampleTruth = null, topo = null, undoSal = null;
+const defCfg = () => ({ version: 1, cnc: '', sup: '', bucket: 15, mode: 'auto', methods: { V: true, I: true, G: true, T: true, P: true }, overrides: {}, salidas: [], meterSalida: {} });
+const MNAME = { V: 'Tensión frente al supervisor', I: 'Balance de corrientes', G: 'Agrupación entre contadores', P: 'Fase informada por PRIME', T: 'Vecinos en la topología' };
+const MK = ['V', 'I', 'G', 'P', 'T'];
+let cfg = defCfg();
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+// ---- Modo servidor web (usuarios y datos compartidos) ----
+const SRV = window.FASES_SERVER || null;
+let RO = !!(SRV && SRV.rol !== 'admin'); // usuario de consulta: solo lectura
+let REMOTE = SRV ? 'srv' : null;          // 'srv' = servidor propio, 'gh' = repositorio de GitHub
+let GH = null;                            // { repo, branch, token, login, nombre, admin, sha }
+let sharedCnc = {};
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-CSRF': SRV ? SRV.csrf : '' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+  if (r.status === 401) { location.reload(); throw new Error('Sesión caducada'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+  return j;
+}
+const debounce = (f, ms) => { let t; return (...x) => { clearTimeout(t); t = setTimeout(() => f(...x), ms); }; };
+const srvMsg = (t, bad) => { const el = $('#srv-msg'); if (!el) return; el.textContent = t; el.style.color = bad ? 'var(--red)' : ''; if (t) setTimeout(() => { if (el.textContent === t) el.textContent = ''; }, 4000); };
+const pushCnc = debounce((cnc, c) => api('PUT', '/api/cnc/' + encodeURIComponent(cnc), { cfg: c }).then(() => srvMsg('Guardado en el servidor')).catch(e => srvMsg('No se pudo guardar: ' + e.message, true)), 700);
+const getCncCfg = cnc => REMOTE ? sharedCnc[cnc] || null : store.get('fasesBT.cfg.' + cnc);
+const saveCfg = () => {
+  if (!cfg.cnc) return;
+  if (!REMOTE) { store.set('fasesBT.cfg.' + cfg.cnc, cfg); return; }
+  if (RO) return;
+  sharedCnc[cfg.cnc] = JSON.parse(JSON.stringify(cfg));
+  if (REMOTE === 'srv') pushCnc(cfg.cnc, sharedCnc[cfg.cnc]); else ghQueue('cnc', cfg.cnc);
+};
+function mergeCfg(c) {
+  if (!c || typeof c !== 'object') return;
+  cfg = Object.assign(defCfg(), cfg, c);
+  cfg.overrides = c.overrides || cfg.overrides || {};
+  cfg.meterSalida = c.meterSalida || cfg.meterSalida || {};
+  cfg.salidas = Array.isArray(c.salidas) ? c.salidas : cfg.salidas;
+}
+
+// ---- Rutas por hash ----
+const VIEWS = ['guia', 'centros', 'datos', 'fases', 'equilibrado', 'salidas', 'topologia', 'usuarios'];
+function route() {
+  const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'guia';
+  VIEWS.forEach(x => $('#v-' + x).classList.toggle('on', x === v));
+  document.querySelectorAll('.tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+addEventListener('hashchange', route);
+
+// ---- Lectura de archivos ----
+// ---- Lectura de archivos (carpeta del PC o copia local del FTP) ----
+// Cada elemento: { name, text: () => Promise<string> }
+async function gunzipText(blob) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('este navegador no descomprime .gz');
+  return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+async function bytesToText(u8) {
+  const k = sniff(u8);
+  if (k === 'gz') return gunzipText(new Blob([u8]));
+  if (k === 'zip') throw new Error('es un .zip: descomprímelo en la carpeta (la aplicación de escritorio lo hace sola)');
+  return new TextDecoder().decode(u8);
+}
+const fileItem = f => ({ name: f.webkitRelativePath || f.name, text: async () => bytesToText(new Uint8Array(await f.arrayBuffer())) });
+let pendingItems = null;
+function loadFiles(list) { return chooseCnc([...list].map(fileItem)); }
+let reloadCnc = '';
+async function chooseCnc(items, preset) {
+  if (!preset && reloadCnc) { const keep = reloadCnc; reloadCnc = ''; if (items.some(i => cncFromName(i.name) === keep)) { job.start(`Volviendo a leer la carpeta · ${keep}`); preset = keep; } }
+  const reg = items.filter(it => /(^|[\/])centros\.json$/i.test(it.name));
+  if (!REMOTE) for (const r of reg) { try { mergeCentros(JSON.parse(await r.text())); } catch (e) {} }
+  items = items.filter(it => isDataName(it.name) && !reg.includes(it));
+  if (!preset) noteKnown(groupByCnc(items.map(i => i.name)));
+  if (!items.length) { $('#prog').textContent = 'No hay archivos XML, CSV, TXT, JSON o GZ en la selección.'; return; }
+  const g = groupByCnc(items.map(i => i.name));
+  if (preset || g.list.length <= 1) return loadItems(preset ? items.filter(i => cncFromName(i.name) === preset || !cncFromName(i.name)) : items, preset || g.list[0]?.cnc || '');
+  pendingItems = items;
+  renderCtPick(g, 'local');
+  $('#prog').textContent = `La carpeta tiene archivos de ${g.list.length} concentradores. Elige el centro de transformación que quieres analizar.`;
+}
+const fmtDay = d => d ? `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}` : '—';
+function renderCtPick(g, origin) {
+  const box = $('#ct-pick');
+  const q = ($('#ct-q')?.value || '').trim().toUpperCase();
+  box.hidden = false;
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Centros de transformación encontrados (${g.list.length})</h3><input type="text" id="ct-q" placeholder="Buscar concentrador" aria-label="Buscar concentrador" value="${esc(q)}"></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Concentrador</th><th class="n">Archivos</th><th>Informes</th><th>Fechas</th><th></th></tr></thead><tbody>` +
+    g.list.filter(c => !q || c.cnc.includes(q) || (ctOf(c.cnc)?.nombre || '').toUpperCase().includes(q)).map(c => `<tr><td><b>${esc(c.cnc)}</b>${ctOf(c.cnc) ? `<br><span class="small">${esc(ctOf(c.cnc).nombre)}</span>` : '<br><span class="small mute">sin centro asignado</span>'}</td><td class="n">${c.files.length}</td><td class="small">${Object.entries(c.reps).sort().map(([r, n]) => `${esc(r === '?' ? 'otros' : r)}: ${n}`).join(' · ')}</td><td class="small">${fmtDay(c.first)} – ${fmtDay(c.last)}</td><td><button type="button" data-pick="${esc(c.cnc)}" data-origin="${origin}">${origin === 'ftp' ? 'Descargar y cargar' : 'Cargar'}</button></td></tr>`).join('') +
+    `</tbody></table></div>` + (g.loose.length ? `<p class="small mute">${g.loose.length} archivos sin número de concentrador al comienzo del nombre (${esc(g.loose.slice(0, 3).join(', '))}${g.loose.length > 3 ? '…' : ''}). Se cargan junto con el centro que elijas: úsalo para la tabla de contadores si no lleva el número delante.</p>` : '');
+  box._g = g;
+  noteKnown(g);
+  $('#ct-q').oninput = () => { renderCtPick(g, origin); const i = $('#ct-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
+}
+
+// ---- Panel de proceso: estado mientras se cargan archivos y resumen al terminar ----
+const JOB_STEPS = [['leer', 'Leer los archivos'], ['ident', 'Identificar informes y concentrador'], ['calc', 'Calcular fases y carga'], ['estado', 'Actualizar qué datos faltan']];
+const job = {
+  t0: 0, before: null, active: false,
+  snap() {
+    if (!cfg.cnc || !parsed.length) return null;
+    const ss = supStats(), it = dataStatus();
+    let withV = 0; for (const id of knownMeters()) { const o = ds && ds.meters.get(id); let n = 0; if (o) for (const b of o.s.values()) if (!isNaN(b.v[0]) || !isNaN(b.v[1]) || !isNaN(b.v[2])) n++; if (n >= 48) withV++; }
+    return { cnc: cfg.cnc, files: parsed.length, supV: ss.v, supI: ss.i, days: ss.days, withV, known: knownMeters().length, miss: it.filter(x => x.st === 'no' || x.st === 'par').map(x => x.label) };
+  },
+  start(title) {
+    this.t0 = performance.now(); this.active = true; this.before = this.snap();
+    const p = $('#job'); p.hidden = false; p.className = 'job run';
+    $('#job-t').textContent = title; $('#job-sum').innerHTML = ''; $('#job-acts').hidden = true;
+    $('#job-steps').innerHTML = JOB_STEPS.map(([k, t]) => `<li data-k="${k}"><i></i>${t}<span></span></li>`).join('');
+    this.bar(0, 1, '');
+  },
+  step(k, st, note) { const li = $(`#job-steps li[data-k="${k}"]`); if (!li) return; li.className = st; if (note !== undefined) li.querySelector('span').textContent = note; },
+  bar(i, n, file) { if (!this.active) return; $('#job-bar i').style.width = (n ? i / n * 100 : 0).toFixed(1) + '%'; $('#job-file').textContent = file ? `${i} de ${n} · ${file}` : ''; },
+  tick: () => new Promise(r => setTimeout(r, 16)),
+  finish(info) {
+    if (!this.active) return; this.active = false;
+    const after = this.snap(), b = this.before, secs = ((performance.now() - this.t0) / 1000).toFixed(1).replace('.', ',');
+    const reps = {}; for (const p of info.parsed || []) { const r = p.report || '?'; reps[r] = (reps[r] || 0) + 1; }
+    const errs = (info.parsed || []).filter(p => p.errors && p.errors.length);
+    const empty = (info.parsed || []).filter(p => !p.errors?.length && !p.rows.length && !Object.keys(p.topo || {}).length && !Object.keys(p.meterAttrs || {}).length && !/^S1[12]/.test(p.report));
+    const li = [];
+    li.push(`<b>${info.n || 0} ${(info.n || 0) === 1 ? 'archivo leído' : 'archivos leídos'}</b>${Object.keys(reps).length ? ' · ' + Object.entries(reps).sort().map(([r, n]) => `${esc(r === '?' ? 'otros' : r)}: ${n}`).join(' · ') : ''}`);
+    if (info.rejected) li.push(`<span class="w">${info.rejected} archivos rechazados por ser de otro concentrador</span>`);
+    if (info.zips) li.push(`<span class="w">${info.zips} .zip sin abrir (descomprímelos o usa la aplicación de escritorio)</span>`);
+    if (errs.length) li.push(`<span class="w">${errs.length} con error: ${errs.slice(0, 4).map(p => esc(baseName(p.file)) + ' (' + esc(p.errors[0]) + ')').join('; ')}</span>`);
+    if (empty.length) li.push(`<span class="w">${empty.length} sin lecturas utilizables: ${empty.slice(0, 4).map(p => esc(baseName(p.file))).join(', ')}${empty.length > 4 ? '…' : ''}</span>`);
+    let ok = !errs.length && (info.n || 0) > 0;
+    if (after) {
+      const same = b && b.cnc === after.cnc;
+      const ch = (lbl, x, y, unit) => same && x !== y ? `${lbl}: ${x} → <b>${y}</b>${unit || ''}` : `${lbl}: <b>${y}</b>${unit || ''}`;
+      li.push(ch('Lecturas de tensión del supervisor', same ? b.supV : 0, after.supV) + ` (${after.days} días)`);
+      li.push(ch('Lecturas de corriente del supervisor', same ? b.supI : 0, after.supI));
+      li.push(ch('Contadores con tensión suficiente', same ? b.withV : 0, after.withV) + ` de ${after.known}`);
+      li.push(after.miss.length ? ch('Datos que faltan', same ? b.miss.length : '—', after.miss.length) + ': ' + after.miss.map(esc).join(' · ') : '<b class="ok">Ya tienes todos los datos necesarios.</b>');
+      if (same && !(info.n || 0) && info.rejected) { ok = false; li.push('<span class="w">No se ha añadido nada: todos los archivos eran de otro concentrador. Elige los de ' + esc(cncLabel()) + ' (su nombre empieza por ' + esc(cfg.cnc) + ').</span>'); }
+      else if (same && b.supV === after.supV && b.withV === after.withV && b.supI === after.supI && b.miss.length === after.miss.length) {
+        ok = false;
+        const sup = cfg.sup, hasSup = (info.parsed || []).some(p => p.rows.some(r => r.meter === sup));
+        li.push(`<span class="w">No ha cambiado nada. ${(info.parsed || []).some(p => p.report === 'S14') && !hasSup ? `Los S14 añadidos no incluyen al supervisor ${esc(sup)}.` : 'Los archivos no traen los datos que faltan (comprueba que son S14 de este concentrador y con lecturas de tensión).'}</span>`);
+      }
+    }
+    $('#job').className = 'job ' + (ok ? 'ok' : 'warn');
+    $('#job-t').textContent = (ok ? 'Terminado' : 'Terminado con avisos') + ` en ${secs} s` + (cfg.cnc ? ' · ' + cncLabel() : '');
+    $('#job-sum').innerHTML = '<ul>' + li.map(x => `<li>${x}</li>`).join('') + '</ul>';
+    $('#job-file').textContent = ''; $('#job-bar i').style.width = '100%';
+    $('#job-acts').hidden = false;
+  },
+  fail(msg) { this.active = false; $('#job').className = 'job warn'; $('#job-t').textContent = 'No se ha podido terminar'; $('#job-sum').innerHTML = `<p>${esc(msg)}</p>`; $('#job-acts').hidden = false; }
+};
+$('#job-close').onclick = $('#job-close2').onclick = e => { e.stopPropagation(); $('#job').hidden = true; };
+// Terminado: un clic fuera lo minimiza para no tapar la página; un clic en él lo vuelve a abrir
+document.addEventListener('pointerdown', e => { const p = $('#job'); if (!p.hidden && !job.active && !p.contains(e.target)) p.classList.add('min'); }, true);
+$('#job').addEventListener('click', e => { const p = $('#job'); if (p.classList.contains('min')) { p.classList.remove('min'); e.stopPropagation(); } });
+$('#job-chk').onclick = () => { location.hash = 'datos'; setTimeout(() => $('#chk').scrollIntoView({ block: 'start' }), 50); };
+$('#job-fases').onclick = () => { location.hash = 'fases'; };
+
+async function parseItems(items, label) {
+  const out = []; let cfgFile = null, n = 0;
+  for (const f of items) {
+    if (/\.zip$/i.test(f.name)) continue;
+    n++; $('#prog').textContent = `${label} ${n} de ${items.length}: ${baseName(f.name)}`;
+    job.bar(n, items.length, baseName(f.name)); if (n % 5 === 0) await job.tick();
+    let text;
+    try { text = await f.text(); } catch (e) { out.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); continue; }
+    if (/\.json$/i.test(f.name) || /^\s*\{/.test(text)) { try { cfgFile = JSON.parse(text); } catch (e) {} continue; }
+    try { out.push(/^\s*</.test(text) ? parseReportXML(text, f.name) : parseCSV(text, f.name)); }
+    catch (e) { out.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); }
+  }
+  return { out, cfgFile, n };
+}
+async function loadItems(items, cnc) {
+  const days = +$('#o-days').value || 0;
+  const names = new Set(filterRecent(items.map(i => i.name), days));
+  items = items.filter(i => names.has(i.name));
+  sampleTruth = null;
+  const zips = items.filter(i => /\.zip$/i.test(i.name));
+  if (!job.active) job.start(`Leyendo la carpeta${cnc ? ' · ' + cnc : ''}`);
+  job.step('leer', 'run');
+  const r = await parseItems(items, 'Leyendo');
+  job.step('leer', 'done', `${r.n} ${r.n === 1 ? 'archivo' : 'archivos'}`); job.step('ident', 'done'); job.step('calc', 'run'); await job.tick();
+  parsed = r.out;
+  $('#prog').textContent = `${r.n} archivos leídos${cnc ? ' del concentrador ' + cnc : ''}${days ? ` (últimos ${days} días)` : ''}.` + (zips.length ? ` ${zips.length} .zip sin abrir: en el navegador no se pueden descomprimir; descomprímelos en la carpeta o usa la aplicación de escritorio.` : '');
+  $('#ct-pick').hidden = true;
+  try { afterLoad(r.cfgFile, cnc); } catch (e) { job.fail(e.message); throw e; }
+  job.step('calc', 'done'); job.step('estado', 'done');
+  job.finish({ n: r.n, parsed: r.out, zips: zips.length });
+}
+// Añade archivos al centro ya cargado sin perder lo que hay (desde los avisos de datos que faltan)
+async function addFiles(list) {
+  let items = [...list].map(fileItem).filter(it => isDataName(it.name));
+  if (!items.length) { flash('No hay archivos XML, CSV, TXT o GZ en la selección.', true); return; }
+  job.start(`Añadiendo ${items.length} archivos${cfg.cnc ? ' a ' + cncLabel() : ''}`);
+  job.step('leer', 'run');
+  const cur = String(cfg.cnc || '').toUpperCase();
+  const otros = cur ? items.filter(it => cncFromName(it.name) && cncFromName(it.name) !== cur) : [];
+  if (cur) items = items.filter(it => !otros.includes(it));
+  const r = await parseItems(items, 'Añadiendo');
+  job.step('leer', 'done', `${r.n} ${r.n === 1 ? 'archivo' : 'archivos'}`); job.step('ident', 'run'); await job.tick();
+  const ajenos = cur ? r.out.filter(p => p.cncs.size && !p.cncs.has(cur)) : [];
+  const buenos = r.out.filter(p => !ajenos.includes(p));
+  const nombres = new Set(buenos.map(p => p.file));
+  parsed = parsed.filter(p => !nombres.has(p.file)).concat(buenos);
+  job.step('ident', 'done', (otros.length + ajenos.length) ? `${otros.length + ajenos.length} rechazados` : ''); job.step('calc', 'run'); await job.tick();
+  try { afterLoad(r.cfgFile, cur || undefined); } catch (e) { job.fail(e.message); throw e; }
+  job.step('calc', 'done'); job.step('estado', 'done');
+  job.finish({ n: r.n, parsed: buenos, rejected: otros.length + ajenos.length });
+  const aviso = (otros.length + ajenos.length) ? ` ${otros.length + ajenos.length} archivos eran de otro concentrador y no se han añadido.` : '';
+  flash(`${buenos.length} archivos añadidos${cur ? ' a ' + cncLabel() : ''}.${aviso}`, !buenos.length);
+}
+function flash(t, bad) { const p = $('#prog'); p.textContent = t; const c = $('#chk-flash'); if (c) { c.textContent = t; c.style.color = bad ? 'var(--red)' : 'var(--ok)'; } }
+function loadSample() {
+  const s = genSample();
+  parsed = s.files.map(f => parseReportXML(f.text, f.name));
+  sampleTruth = s.truth;
+  const sal = {}; Object.keys(s.sal).forEach(k => sal[k] = s.sal[k]);
+  afterLoad({ cnc: s.cnc, sup: s.sup, salidas: [1, 2, 3, 4].map(i => ({ id: 's' + i, name: 'Salida ' + i })), meterSalida: sal });
+  $('#prog').textContent = 'Datos de ejemplo cargados: 14 días de S14 horario, 71 contadores inventados.';
+}
+function afterLoad(cfgFile, cncHint) {
+  const cncs = new Set(); parsed.forEach(p => p.cncs.forEach(c => cncs.add(c)));
+  if (cncHint && !cncs.has(cncHint) && /^[A-Z]{3}\d/.test(cncHint)) cncs.add(cncHint);
+  const list = [...cncs];
+  const prevCnc = cfgFile?.cnc && list.includes(cfgFile.cnc) ? cfgFile.cnc : cncHint && list.includes(cncHint) ? cncHint : list[0] || '';
+  cfg = defCfg(); cfg.cnc = prevCnc;
+  mergeCfg(getCncCfg(prevCnc));
+  if (cfgFile) mergeCfg(cfgFile);
+  cfg.cnc = prevCnc;
+  $('#o-bucket').value = String(cfg.bucket || 15);
+  $('#o-mode').value = cfg.mode || 'auto';
+  MK.forEach(k => $('#m-' + k).checked = cfg.methods?.[k] !== false);
+  topo = buildTopo(parsed, list);
+  $('#o-cnc').innerHTML = list.length ? list.map(c => `<option>${esc(c)}</option>`).join('') : '<option value="">(sin identificar)</option>';
+  $('#o-cnc').value = cfg.cnc;
+  applyCentro();
+  rebuild();
+  renderFiles();
+  $('#b-run').disabled = !ds || !(ds.meters.size || topo.nodes.size);
+  $('#s-cnc').textContent = cncLabel();
+  $('#s-sup').textContent = cfg.sup || '—';
+  if (ds.meters.size && (cfg.sup && ds.meters.has(cfg.sup) || cfgFile)) run();
+  else { res = null; renderTopo(); renderCarga(); renderChecklist(); lockRO(); }
+}
+function rebuild() {
+  cfg.bucket = +$('#o-bucket').value || 15;
+  ds = buildDataset(parsed, cfg.bucket);
+  const cands = supervisorCandidates(ds, cfg.cnc, topo);
+  const hint = topo?.supHint || '';
+  if (hint && !cands.includes(hint)) cands.unshift(hint);
+  if (cfg.supFromCt && cfg.sup && !cands.includes(cfg.sup)) cands.unshift(cfg.sup);
+  if (!cfg.supManual || !cands.includes(cfg.sup)) { cfg.sup = cands[0] || ''; cfg.supManual = false; cfg.supFromCt = false; }
+  $('#o-sup').innerHTML = cands.map(c => `<option value="${esc(c)}">${esc(c)}${ds.meters.has(c) ? ' · ' + ds.meters.get(c).nSamples + ' muestras' : ' · sin lecturas todavía'}</option>`).join('') + '<option value="">Sin supervisor (solo método G)</option>';
+  showSupWhy();
+  $('#o-sup').value = cfg.sup;
+}
+function showSupWhy() {
+  const el = $('#sup-why'); if (!el) return;
+  if (!cfg.sup) { el.textContent = ''; return; }
+  const why = supervisorReason(ds, cfg.sup, topo);
+  const ctr = ctOf(cfg.cnc);
+  if (cfg.supFromCt && ctr && ctr.sup === cfg.sup) { el.textContent = `Asignado en el centro «${ctr.nombre}».` + (ds && !ds.meters.has(cfg.sup) ? ' Aún no hay lecturas de este supervisor en los datos cargados.' : ''); return; }
+  el.textContent = cfg.supManual ? 'Elegido a mano.' : why ? 'Detectado automáticamente: ' + why + '.' : 'Elegido por ser el trifásico con más lecturas.';
+}
+function renderFiles() {
+  const tb = $('#t-files tbody');
+  if (!parsed.length) { tb.innerHTML = '<tr><td colspan="5" class="mute">Ninguno todavía.</td></tr>'; return; }
+  tb.innerHTML = parsed.slice(0, 400).map(p => {
+    const ms = new Set(p.rows.map(r => r.meter)); Object.keys(p.meterAttrs).forEach(k => ms.add(k)); Object.keys(p.topo || {}).forEach(k => ms.add(k));
+    const nt = Object.keys(p.topo || {}).length, isT = /^(S11|Tabla)/.test(p.report);
+    const warn = p.errors.join(' ') || (isT ? (nt ? '' : 'No se han encontrado nodos de topología') : !p.rows.length && p.report !== 'S06' && p.report !== 'S12' ? 'Sin lecturas utilizables' : '');
+    return `<tr><td>${esc(p.file)}</td><td>${esc(p.report || '?')}</td><td class="n">${(isT ? nt : p.rows.length).toLocaleString('es-ES')}</td><td class="n">${ms.size}</td><td>${esc(warn)}</td></tr>`;
+  }).join('') + (parsed.length > 400 ? `<tr><td colspan="5" class="mute">… y ${parsed.length - 400} archivos más</td></tr>` : '');
+}
+
+
+// ---- Registro de centros de transformación ----
+const CT_KEY = 'fasesBT.centros';
+let centros = SRV ? [] : (store.get(CT_KEY) || {}).centros || [];
+let knownCncs = new Map(); // concentradores vistos en la última carpeta o en el FTP
+let ctEdit = null, ctDel = null;
+const pushCentros = debounce(() => api('PUT', '/api/centros', { centros }).then(() => srvMsg('Centros guardados en el servidor')).catch(e => srvMsg('No se pudieron guardar los centros: ' + e.message, true)), 500);
+const saveCentros = () => { if (!REMOTE) store.set(CT_KEY, { version: 1, centros }); else if (!RO) { if (REMOTE === 'srv') pushCentros(); else ghQueue('centros'); } };
+const ctOf = cnc => centros.find(c => c.cnc && c.cnc.toUpperCase() === String(cnc || '').toUpperCase());
+function mergeCentros(obj, origen) {
+  const list = Array.isArray(obj) ? obj : obj && Array.isArray(obj.centros) ? obj.centros : null;
+  if (!list) return 0;
+  let n = 0;
+  for (const c of list) {
+    if (!c || !c.cnc) continue;
+    const x = { id: c.id || 'ct_' + Math.random().toString(36).slice(2, 9), nombre: String(c.nombre || c.cnc), codigo: c.codigo || '', cnc: String(c.cnc).toUpperCase(), sup: c.sup || '', kva: c.kva || '', salidas: c.salidas || '', ubicacion: c.ubicacion || '', notas: c.notas || '', resumen: c.resumen || null };
+    const i = centros.findIndex(y => y.id === x.id || y.cnc === x.cnc);
+    if (i >= 0) centros[i] = Object.assign({}, centros[i], x, { resumen: centros[i].resumen || x.resumen }); else centros.push(x);
+    n++;
+  }
+  saveCentros(); renderCentros();
+  return n;
+}
+function noteKnown(g) { for (const c of g.list) knownCncs.set(c.cnc, c); renderCentros(); }
+function ctStatus(c) {
+  const k = knownCncs.get(c.cnc);
+  return k ? `${k.files.length} archivos · ${fmtDay(k.first)} – ${fmtDay(k.last)}` : '<span class="mute">sin datos en la carpeta abierta</span>';
+}
+function renderCentros() {
+  const out = $('#ct-out'); if (!out) return;
+  const sorted = centros.slice().sort((x, y) => x.nombre.localeCompare(y.nombre));
+  const dupl = cnc => centros.filter(c => c.cnc === cnc).length > 1;
+  let h = sorted.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th>Concentrador</th><th>Supervisor</th><th class="n">kVA</th><th class="n">Salidas</th><th>Datos</th><th>Último análisis</th><th></th></tr></thead><tbody>` +
+    sorted.map(c => `<tr><td><b>${esc(c.nombre)}</b>${c.codigo ? `<br><span class="small mute">${esc(c.codigo)}</span>` : ''}${c.ubicacion ? `<br><span class="small mute">${esc(c.ubicacion)}</span>` : ''}</td>
+      <td>${esc(c.cnc)}${dupl(c.cnc) ? '<br><span class="warn-t">asignado a más de un centro</span>' : ''}</td><td>${c.sup ? esc(c.sup) : '<span class="mute">automático</span>'}</td>
+      <td class="n">${esc(c.kva || '—')}</td><td class="n">${esc(c.salidas || '—')}</td><td class="small">${ctStatus(c)}</td>
+      <td class="small">${c.resumen ? `${esc(c.resumen.fecha)} · ${c.resumen.contadores} contadores · desequilibrio ${f1(c.resumen.desequilibrio)} %` : '<span class="mute">—</span>'}</td>
+      <td><div class="acts">${knownCncs.has(c.cnc) || ftpList ? `<button type="button" data-ctload="${esc(c.cnc)}">Cargar datos</button>` : ''}<button type="button" data-ctedit="${esc(c.id)}">Editar</button><button type="button" data-ctdel="${esc(c.id)}">${ctDel === c.id ? 'Confirmar borrado' : 'Borrar'}</button></div></td></tr>`).join('') + '</tbody></table></div>'
+    : '<p class="note">Todavía no hay centros. Pulsa «Nuevo centro», o abre la carpeta de datos en «Cargar datos» y crea los centros desde la lista de concentradores encontrados.</p>';
+  const libres = [...knownCncs.keys()].filter(k => !ctOf(k)).sort();
+  if (libres.length) h += `<h3 style="margin:22px 0 8px">Concentradores sin centro asignado (${libres.length})</h3><div class="scroll"><table class="stack"><thead><tr><th>Concentrador</th><th>Datos</th><th></th></tr></thead><tbody>` +
+    libres.map(k => { const x = knownCncs.get(k); return `<tr><td><b>${esc(k)}</b></td><td class="small">${x.files.length} archivos · ${fmtDay(x.first)} – ${fmtDay(x.last)}</td><td><button type="button" data-ctnew="${esc(k)}">Crear centro</button></td></tr>`; }).join('') + '</tbody></table></div>';
+  out.innerHTML = h;
+  $('#ct-cnc-list').innerHTML = [...new Set([...knownCncs.keys(), ...centros.map(c => c.cnc)])].sort().map(k => `<option value="${esc(k)}">`).join('');
+}
+function supSuggestions(cnc) {
+  // Candidatos con los datos cargados de ese concentrador (tabla de contadores, topología, tensiones)
+  if (!ds || String(cfg.cnc).toUpperCase() !== String(cnc).toUpperCase()) return [];
+  const c = supervisorCandidates(ds, cfg.cnc, topo);
+  if (topo?.supHint && !c.includes(topo.supHint)) c.unshift(topo.supHint);
+  return c;
+}
+function openCtForm(c) {
+  ctEdit = c ? c.id : null;
+  $('#ct-form-t').textContent = c ? 'Editar centro' : 'Nuevo centro';
+  $('#ct-nombre').value = c?.nombre || ''; $('#ct-codigo').value = c?.codigo || ''; $('#ct-cnc').value = c?.cnc || '';
+  $('#ct-sup').value = c?.sup || ''; $('#ct-kva').value = c?.kva || ''; $('#ct-sal').value = c?.salidas || '';
+  $('#ct-ubi').value = c?.ubicacion || ''; $('#ct-notas').value = c?.notas || ''; $('#ct-err').textContent = '';
+  $('#ct-form').hidden = false; ctFormInfo(); $('#ct-nombre').focus();
+}
+function ctFormInfo() {
+  const cnc = $('#ct-cnc').value.trim().toUpperCase(), k = knownCncs.get(cnc), other = ctOf(cnc);
+  $('#ct-cnc-info').textContent = k ? `${k.files.length} archivos en la carpeta (${fmtDay(k.first)} – ${fmtDay(k.last)})` : cnc ? 'No está en la carpeta abierta ahora mismo.' : '';
+  if (other && other.id !== ctEdit) $('#ct-cnc-info').textContent += ` Ya está asignado a «${other.nombre}».`;
+  const sug = supSuggestions(cnc);
+  $('#ct-sup-list').innerHTML = sug.map(s => `<option value="${esc(s)}">`).join('');
+  $('#ct-sup-info').textContent = sug.length ? 'Sugerido con los datos cargados: ' + sug[0] + (topo?.supHint === sug[0] && topo.supWhy ? ' (' + topo.supWhy + ')' : '') : 'Vacío = se detecta automáticamente al cargar los datos.';
+}
+$('#ct-new').onclick = () => { if (!RO) openCtForm(null); };
+$('#ct-cancel').onclick = () => { $('#ct-form').hidden = true; };
+$('#ct-cnc').oninput = ctFormInfo;
+$('#ct-detect').onclick = () => {
+  const cnc = $('#ct-cnc').value.trim().toUpperCase(), sug = supSuggestions(cnc);
+  if (sug.length) { $('#ct-sup').value = sug[0]; ctFormInfo(); }
+  else $('#ct-err').textContent = 'Carga primero los datos de este concentrador (botón «Cargar datos» o pestaña «Cargar datos»).';
+};
+$('#ct-form').onsubmit = e => {
+  e.preventDefault();
+  if (RO) return;
+  const x = { nombre: $('#ct-nombre').value.trim(), codigo: $('#ct-codigo').value.trim(), cnc: $('#ct-cnc').value.trim().toUpperCase(), sup: $('#ct-sup').value.trim().toUpperCase(), kva: $('#ct-kva').value.trim(), salidas: $('#ct-sal').value.trim(), ubicacion: $('#ct-ubi').value.trim(), notas: $('#ct-notas').value.trim() };
+  if (!x.nombre || !x.cnc) { $('#ct-err').textContent = 'Faltan el nombre y el concentrador.'; return; }
+  const other = ctOf(x.cnc);
+  if (other && other.id !== ctEdit) { $('#ct-err').textContent = `El concentrador ${x.cnc} ya es de «${other.nombre}».`; return; }
+  if (ctEdit) Object.assign(centros.find(c => c.id === ctEdit), x);
+  else centros.push(Object.assign({ id: 'ct_' + Date.now().toString(36) }, x));
+  saveCentros(); $('#ct-form').hidden = true; renderCentros(); renderChecklist(); renderCarga();
+  if (String(cfg.cnc).toUpperCase() === x.cnc && ds) { applyCentro(); rebuild(); run(); }
+};
+$('#ct-out').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ctedit) openCtForm(centros.find(c => c.id === b.dataset.ctedit));
+  else if (b.dataset.ctnew) { openCtForm(null); $('#ct-cnc').value = b.dataset.ctnew; ctFormInfo(); }
+  else if (b.dataset.ctdel) {
+    if (ctDel === b.dataset.ctdel) { centros = centros.filter(c => c.id !== ctDel); ctDel = null; saveCentros(); }
+    else ctDel = b.dataset.ctdel;
+    renderCentros();
+  } else if (b.dataset.ctload) {
+    const cnc = b.dataset.ctload;
+    location.hash = 'datos';
+    if (pendingItems && knownCncs.has(cnc)) chooseCnc(pendingItems, cnc);
+    else if (desk && knownCncs.has(cnc)) (async () => { const root = await localRoot(ftpCfg()); await loadLocalCnc(`${root}/${cnc}`, cnc, 0, `${root}/_comunes`); })().catch(ftpErr);
+    else if (ftpList) ftpDownload(cnc);
+    else $('#prog').textContent = 'Abre primero la carpeta de datos con «Elegir carpeta».';
+  }
+});
+$('#ct-export').onclick = () => saveFile('centros.json', JSON.stringify({ version: 1, centros }, null, 2), 'centros.json');
+$('#ct-import').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const n = mergeCentros(JSON.parse(await f.text())); $('#ct-out').insertAdjacentHTML('afterbegin', `<p class="note small">${n} centros importados.</p>`); }
+  catch (er) { $('#ct-out').insertAdjacentHTML('afterbegin', '<p class="note small">El archivo no es un centros.json válido.</p>'); }
+};
+// Al cargar un concentrador: supervisor y salidas del registro
+function applyCentro() {
+  const c = ctOf(cfg.cnc); if (!c) return null;
+  if (c.sup) { cfg.sup = c.sup; cfg.supManual = true; cfg.supFromCt = true; }
+  const n = +c.salidas;
+  if (n > 0 && !cfg.salidas.length) cfg.salidas = Array.from({ length: n }, (_, i) => ({ id: 's' + (i + 1), name: 'Salida ' + (i + 1) }));
+  if (cfg.salidas.length) $('#s-num').value = cfg.salidas.length;
+  return c;
+}
+
+
+// ---- Qué datos faltan y cómo conseguirlos ----
+function knownMeters() {
+  const ids = new Set();
+  if (topo) { for (const id of topo.nodes.keys()) if (!/^([0-9a-f]{2}[:-]){5}/i.test(id)) ids.add(id); for (const [id, x] of topo.info) if (x.mac && /^([0-9a-f]{2}[:-]){5}/i.test(x.mac)) ids.add(id); }
+  if (ds) for (const id of ds.meters.keys()) ids.add(id);
+  ids.delete(cfg.sup);
+  return [...ids];
+}
+function supStats() {
+  const sup = ds && ds.meters.get(cfg.sup);
+  const out = { v: 0, i: 0, days: 0, first: NaN, last: NaN };
+  if (!sup) return out;
+  const days = new Set();
+  for (const [k, b] of sup.s) {
+    if (b.v.every(x => !isNaN(x))) { out.v++; days.add(Math.floor(k / 1440)); }
+    if (b.i.every(x => !isNaN(x))) out.i++;
+    if (!(k >= out.first)) out.first = Math.min(isNaN(out.first) ? k : out.first, k);
+    out.last = isNaN(out.last) ? k : Math.max(out.last, k);
+  }
+  out.days = days.size; return out;
+}
+const PROC = {
+  centro: ['Ve a la pestaña «2. Centros» y pulsa «Nuevo centro» (o «Crear centro» junto a este concentrador).', 'Pon el nombre del CT, el concentrador y, si lo sabes, el supervisor, la potencia del trafo y el número de salidas.', 'Pulsa «Guardar centros.json» y guárdalo en la carpeta de datos para no perderlo.'],
+  carpeta: ['Abre «3. Cargar datos» → «Elegir carpeta» y elige la carpeta de datos que llena el agente (la «carpeta_local» de ftp_config.json).', 'Si tiene varios centros, elige el tuyo en la lista o pulsa «Cargar datos» en «2. Centros».'],
+  tabla: ['En la web del concentrador, abre la tabla de contadores (Identificador, MAC, Estado…) y expórtala o cópiala a un archivo de texto.', 'Guárdalo en la carpeta del centro con el número del concentrador delante, por ejemplo <code>CIR4621449037_tabla.csv</code>.', 'Vuelve a elegir la carpeta en «3. Cargar datos».'],
+  s11: ['Pide al concentrador el informe <b>S11</b> (topología PRIME), una vez, en un momento de red estable.', 'Si el concentrador lo deja en el FTP, el agente lo descargará solo; si no, guárdalo en la carpeta del centro con el número del concentrador delante.', 'Vuelve a elegir la carpeta en «3. Cargar datos».'],
+  s14sup: ['Pide el informe <b>S14</b> (tensiones y corrientes) del <b>supervisor</b>: un informe por día del día anterior, durante 14 días (mínimo 7).', 'Comprueba en la web del concentrador que el supervisor registra L1v, L2v y L3v (y L1i, L2i, L3i para la carga). Si no, actívalo en su perfil de calidad.', 'Con el agente activo, los S14 llegan solos al FTP y a la carpeta del centro. Después vuelve a elegir la carpeta.'],
+  s14cnt: ['Pide el <b>S14 de todos los contadores</b> (no solo del supervisor), con la misma periodicidad: diario, 7–14 días.', 'Los contadores de la lista «Sin lecturas» no aparecen en ningún S14: revisa en la tabla del concentrador si están en estado A y si tienen activado el registro de tensión.', 'Si alguno no guarda perfil de tensión, usa el <b>S26</b> con L1v cada 15–30 min durante 5–7 días como alternativa.'],
+  corr: ['Para la carga de cada contador hace falta la corriente <b>L1i</b> en su S14, o la curva horaria <b>S02</b> (energía).', 'Pide el S02 diario de todos los contadores los mismos días que el S14 y déjalo en la carpeta del centro.'],
+  kva: ['Ve a «2. Centros», pulsa «Editar» en este centro y escribe la potencia del trafo en kVA.', 'Con ella la aplicación calcula la corriente nominal por fase (kVA × 1000 / (√3 × 400 V)) y el % de carga.'],
+  salidas: ['En «6. Salidas BT» indica cuántas salidas tiene el cuadro, o pulsa «Crear salidas desde la topología» si tienes el S11.', 'Arrastra cada contador a su salida. Así el equilibrado propone cambios dentro de cada salida.']
+};
+function dataStatus() {
+  const items = [], ctr = ctOf(cfg.cnc), loaded = !!(parsed.length && cfg.cnc);
+  const add = (id, label, st, detail, why, proc, extra) => items.push({ id, label, st, detail, why, proc, extra: extra || '', acts: ACTS[id] ? ACTS[id]() : [] });
+  add('carpeta', 'Datos del centro cargados', loaded ? 'ok' : 'no', loaded ? `${parsed.length} archivos de ${cncLabel()}` : 'Todavía no has cargado ningún centro.', 'Todo lo demás sale de estos archivos.', PROC.carpeta);
+  add('centro', 'Centro registrado', ctr ? 'ok' : 'no', ctr ? `${ctr.nombre}${ctr.codigo ? ' (' + ctr.codigo + ')' : ''}` : 'Este concentrador no tiene un centro asignado.', 'Guarda el supervisor, los kVA y las salidas de este CT.', PROC.centro);
+  if (!loaded) return items;
+  const ss = supStats(), known = knownMeters();
+  add('sup', 'Supervisor identificado', cfg.sup ? 'ok' : 'no', cfg.sup ? cfg.sup + (ctr?.sup === cfg.sup ? ' (asignado en el centro)' : ' (detectado)') : 'No hay supervisor.', 'Es la referencia de tensión y corriente de cada fase.', PROC.centro);
+  add('s14sup', 'Tensión del supervisor en las 3 fases (S14)', ss.days >= 7 ? 'ok' : ss.v ? 'par' : 'no', ss.v ? `${ss.days} días, ${ss.v} lecturas (${fmtMin(ss.first).slice(0, 10)} – ${fmtMin(ss.last).slice(0, 10)})${ss.days < 7 ? '. Se recomiendan 7–14 días.' : ''}` : 'No hay lecturas de tensión del supervisor.', 'Imprescindible para asignar la fase (método V) y nombrar los grupos (método G).', PROC.s14sup);
+  add('isup', 'Corriente del supervisor por fase', ss.i >= 48 ? 'ok' : ss.i ? 'par' : 'no', ss.i ? `${ss.i} lecturas de L1i/L2i/L3i` : 'El S14 del supervisor no trae corriente.', 'Da el estado de carga real de cada fase y permite el método I.', PROC.s14sup);
+  const withV = [], noV = [];
+  for (const id of known) { const o = ds.meters.get(id); let n = 0; if (o) for (const b of o.s.values()) if (!isNaN(b.v[0]) || !isNaN(b.v[1]) || !isNaN(b.v[2])) n++; (n >= 48 ? withV : noV).push(id); }
+  const pc = known.length ? withV.length / known.length : 0;
+  add('s14cnt', 'Tensión de los contadores (S14)', pc >= 0.9 ? 'ok' : withV.length ? 'par' : 'no', `${withV.length} de ${known.length} contadores con 48 lecturas o más (${Math.round(pc * 100)} %).`, 'Cada contador necesita su propia serie de tensión para saber su fase.', PROC.s14cnt,
+    noV.length ? `<details><summary class="small">Sin lecturas suficientes (${noV.length})</summary><p class="small">${noV.slice(0, 300).map(esc).join(', ')}</p></details>` : '');
+  let withI = 0; for (const id of withV) { const o = ds.meters.get(id); if (o && (o.iN[0] + o.iN[1] + o.iN[2] || o.aiDays.size || o.pN)) withI++; }
+  add('corr', 'Carga de los contadores (corriente S14 o energía S02)', withV.length && withI / withV.length >= 0.9 ? 'ok' : withI ? 'par' : 'no', `${withI} contadores con corriente o energía.`, 'Necesaria para proponer cambios de fase que equilibren la carga.', PROC.corr);
+  add('kva', 'Potencia del trafo (kVA)', +ctr?.kva > 0 ? 'ok' : 'no', +ctr?.kva > 0 ? `${ctr.kva} kVA → ${f1(ctr.kva * 1000 / (Math.sqrt(3) * 400))} A nominales por fase` : 'No está indicada en el centro.', 'Para calcular el % de carga de cada fase.', PROC.kva);
+  add('tabla', 'Tabla de contadores (MAC, estado)', topo && topo.info.size ? 'ok' : 'opt', topo && topo.info.size ? `${topo.info.size} contadores en la tabla.` : 'Opcional.', 'Une la topología con los contadores, da el estado y el % de comunicación y detecta el supervisor.', PROC.tabla);
+  add('s11', 'Topología PRIME (S11)', topo && topo.resolved ? (topo.mapped ? 'ok' : 'par') : 'opt', topo && topo.resolved ? `${topo.nodes.size} nodos${topo.mapped ? '' : ', sin relación con los contadores (falta la tabla)'}.` : 'Opcional.', 'Propone las salidas, da fase orientativa a contadores sin lecturas y muestra los lejanos.', PROC.s11);
+  const nAsig = Object.keys(cfg.meterSalida || {}).length;
+  add('salidas', 'Salidas de BT y contadores asignados', nAsig ? (known.length && nAsig / known.length >= 0.9 ? 'ok' : 'par') : 'opt', nAsig ? `${nAsig} contadores asignados a ${cfg.salidas.length} salidas.` : 'Opcional, pero recomendado para equilibrar.', 'El equilibrado propone los cambios dentro de cada salida.', PROC.salidas);
+  return items;
+}
+
+// Botones de carga de cada aviso: [texto, acción]
+const ACTS = {
+  carpeta: () => [['Elegir carpeta de datos', 'pick-dir'], ['Elegir archivos', 'pick-files'], ...(desk ? [['Cargar de la carpeta local', 'local-dir']] : [])],
+  centro: () => RO ? [] : [[ctOf(cfg.cnc) ? 'Editar el centro' : 'Crear el centro de este concentrador', 'ct-edit']],
+  sup: () => [['Elegir supervisor', 'sup-pick'], ...(RO ? [] : [['Asignarlo en el centro', 'ct-edit']]), ['Añadir tabla de contadores', 'add-files']],
+  s14sup: () => [['Añadir archivos S14', 'add-files'], ['Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
+  isup: () => [['Añadir archivos S14', 'add-files'], ['Volver a leer la carpeta', 'pick-dir']],
+  s14cnt: () => [['Añadir archivos S14 o S26', 'add-files'], ['Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
+  corr: () => [['Añadir archivos S14 o S02', 'add-files'], ['Volver a leer la carpeta', 'pick-dir']],
+  kva: () => RO ? [] : [['Indicar los kVA en el centro', 'ct-edit']],
+  tabla: () => [['Añadir tabla de contadores', 'add-files']],
+  s11: () => [['Añadir el S11', 'add-files']],
+  salidas: () => RO ? [['Ver salidas', 'go-salidas']] : [['Ir a Salidas BT', 'go-salidas'], ...(topo && topo.mapped ? [['Crear salidas desde la topología', 'sal-topo']] : [])]
+};
+const ACTIONS = {
+  'pick-dir': () => { reloadCnc = cfg.cnc || ''; $('#f-dir').click(); },
+  'pick-files': () => $('#f-files').click(),
+  'add-files': () => { if (!cfg.cnc) { $('#f-files').click(); return; } $('#f-add').click(); },
+  'local-dir': () => { location.hash = 'datos'; $('#ftp-box').open = true; localDirList(); },
+  'ct-edit': () => { location.hash = 'centros'; const c = ctOf(cfg.cnc); openCtForm(c || null); if (!c) { $('#ct-cnc').value = cfg.cnc || ''; ctFormInfo(); } if (c && !+c.kva) $('#ct-kva').focus(); },
+  'sup-pick': () => { location.hash = 'datos'; const s = $('#o-sup'); setTimeout(() => { s.scrollIntoView({ block: 'center' }); s.focus(); }, 50); },
+  'go-salidas': () => { location.hash = 'salidas'; },
+  'sal-topo': () => { location.hash = 'salidas'; salidasFromTopo(); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (!b) return; const f = ACTIONS[b.dataset.act]; if (f) f(); });
+const actBtns = (acts, small) => acts.length ? `<div class="acts" style="margin-top:8px">${acts.map(([t, k], i) => `<button type="button" data-act="${k}" class="${i === 0 && !small ? 'pri' : ''}">${esc(t)}</button>`).join('')}</div>` : '';
+const ST_TXT = { ok: 'Listo', par: 'Incompleto', no: 'Falta', opt: 'Opcional' };
+function renderChecklist() {
+  const items = dataStatus(), g = id => items.find(x => x.id === id);
+  const ready = ids => ids.every(id => g(id) && g(id).st === 'ok');
+  const goals = [
+    ['Ver la fase de cada contador', ['carpeta', 'sup', 's14sup', 's14cnt']],
+    ['Ver el estado de carga de cada fase', ['carpeta', 'sup', 'isup', 'kva']],
+    ['Proponer cambios para equilibrar', ['carpeta', 'sup', 's14sup', 's14cnt', 'corr']]
+  ];
+  const goalsHtml = '<div class="goals">' + goals.map(([t, ids]) => { const miss = ids.filter(id => !g(id) || g(id).st !== 'ok'); return `<div><span class="small mute">${t}</span><b>${miss.length ? (miss.length === 1 ? 'Falta 1 dato' : `Faltan ${miss.length} datos`) : 'Listo'}</b><span class="small mute">${miss.length ? miss.map(id => g(id)?.label || PROC_LABEL[id]).join(' · ') : 'Tienes todo lo necesario.'}</span></div>`; }).join('') + '</div>';
+  $('#chk').innerHTML = `<p class="small" id="chk-flash" aria-live="polite" style="margin:0 0 6px;min-height:1.2em"></p><h3 style="margin:0 0 8px">Qué datos tienes y cuáles faltan${cfg.cnc ? ' · ' + esc(cncLabel()) : ''}</h3>` + goalsHtml +
+    '<div class="chk">' + items.map(x => `<details ${x.st === 'no' || x.st === 'par' ? 'open' : ''}><summary><span class="st ${x.st}">${ST_TXT[x.st]}</span><span><b>${esc(x.label)}</b><br><span class="small">${x.detail}</span></span><span class="why">${esc(x.why)}</span></summary>${x.st !== 'ok' ? `<div class="proc">${actBtns(x.acts)}<b style="display:block;margin-top:12px">Cómo conseguirlo</b><ol>${x.proc.map(p => `<li>${p}</li>`).join('')}</ol>${x.extra}</div>` : x.extra ? `<div class="proc">${x.extra}</div>` : ''}</details>`).join('') + '</div>';
+  const miss = items.filter(x => x.st === 'no' || x.st === 'par');
+  $('#chk-mini').innerHTML = miss.length ? `<div class="note small"><b>${miss.length === 1 ? 'Falta un dato' : `Faltan ${miss.length} datos`}.</b> <a href="#datos">Ver qué falta y cómo conseguirlo</a>` +
+    miss.map(x => `<div class="row" style="gap:8px;margin-top:8px;align-items:center"><span class="st ${x.st}" style="font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px">${ST_TXT[x.st]}</span><span style="flex:1 1 220px">${esc(x.label)}</span>${actBtns(x.acts.slice(0, 2), true).replace('margin-top:8px', 'margin-top:0')}</div>`).join('') + '</div>' : '';
+}
+const PROC_LABEL = { sup: 'Supervisor identificado', s14sup: 'Tensión del supervisor', s14cnt: 'Tensión de los contadores', corr: 'Carga de los contadores', isup: 'Corriente del supervisor', kva: 'Potencia del trafo' };
+
+// ---- Estado de carga de cada fase ----
+function loadSeries() {
+  // Corriente por fase en cada instante: la del supervisor o, si no la tiene, la suma de los contadores
+  const sup = ds && ds.meters.get(cfg.sup), pts = [];
+  if (sup) for (const [k, b] of sup.s) if (b.i.every(x => !isNaN(x))) pts.push([k, b.i.slice()]);
+  if (pts.length >= 24) return { pts: pts.sort((x, y) => x[0] - y[0]), src: 'supervisor' };
+  if (!res) return { pts: [], src: '' };
+  const acc = new Map();
+  for (const m of res.meters) {
+    const o = ds.meters.get(m.id); if (!o) continue;
+    const ph = m.tri ? -1 : PH.indexOf(m.phase); if (!m.tri && ph < 0) continue;
+    for (const [k, b] of o.s) {
+      let a = acc.get(k); if (!a) { a = [0, 0, 0]; acc.set(k, a); }
+      if (m.tri) { for (let q = 0; q < 3; q++) if (!isNaN(b.i[q])) a[q] += b.i[q]; }
+      else { const v = !isNaN(b.i[0]) ? b.i[0] : !isNaN(b.i[1]) ? b.i[1] : b.i[2]; if (!isNaN(v)) a[ph] += v; }
+    }
+  }
+  const p2 = [...acc.entries()].filter(([, v]) => v[0] + v[1] + v[2] > 0).sort((x, y) => x[0] - y[0]);
+  return { pts: p2, src: p2.length ? 'contadores' : '' };
+}
+function renderCarga() {
+  const out = $('#carga-out');
+  if (!ds || !cfg.cnc) { out.innerHTML = '<p class="mute">Carga los datos de un centro para ver la carga de cada fase.</p>'; return; }
+  const { pts, src } = loadSeries(), ctr = ctOf(cfg.cnc), kva = +ctr?.kva || 0, inom = kva ? kva * 1000 / (Math.sqrt(3) * 400) : 0;
+  if (!pts.length) { out.innerHTML = '<p class="note small">No hay corrientes para calcular la carga: hace falta L1i/L2i/L3i del supervisor en el S14, o la corriente de los contadores. Mira «Qué datos faltan».</p>'; return; }
+  const cnt = PH.map(p => res ? res.meters.filter(m => !m.tri && m.phase === p).length : 0), ntri = res ? res.meters.filter(m => m.tri).length : 0;
+  const stats = [0, 1, 2].map(q => {
+    const v = pts.map(p => p[1][q]), s = v.slice().sort((x, y) => x - y);
+    const mx = s[s.length - 1], at = pts[v.indexOf(mx)][0];
+    return { mean: v.reduce((x, y) => x + y, 0) / v.length, p95: s[Math.floor(s.length * 0.95)], max: mx, at };
+  });
+  const level = pct => pct > 100 ? ['no', 'Sobrecarga'] : pct >= 80 ? ['par', 'Carga alta'] : ['ok', 'Normal'];
+  const scale = Math.max(inom * 1.1, ...stats.map(s => s.max)) || 1;
+  const meanAll = (stats[0].mean + stats[1].mean + stats[2].mean) / 3;
+  let h = `<p class="small mute" style="margin-top:0">${src === 'supervisor' ? `Medido por el supervisor ${esc(cfg.sup)}` : 'Estimado sumando la corriente de los contadores según su fase (el supervisor no trae corriente)'} · ${pts.length} lecturas, ${fmtMin(pts[0][0]).slice(0, 10)} – ${fmtMin(pts[pts.length - 1][0]).slice(0, 10)}${inom ? ` · trafo ${kva} kVA = ${f1(inom)} A por fase` : ' · sin kVA del trafo: indícalo en «2. Centros» para ver el % de carga'}.</p><div class="load">`;
+  h += PH.map((p, q) => {
+    const s = stats[q], pct = inom ? s.max / inom * 100 : NaN, lv = inom ? level(pct) : null;
+    return `<div class="lph" style="--c:${PHC[p]}"><div class="row" style="justify-content:space-between"><span class="ph ${p}">${p}</span>${lv ? `<span class="st ${lv[0]}" style="font-size:13px;font-weight:700;border-radius:99px;padding:1px 9px">${lv[1]}</span>` : ''}</div>
+      <div class="big">${f1(s.max)} A${inom ? ` <span class="small mute">· ${Math.round(pct)} % máx.</span>` : ''}</div>
+      <div class="bar"><i style="width:${(s.max / scale * 100).toFixed(1)}%;background:${PHC[p]};opacity:.45"></i><i style="width:${(s.mean / scale * 100).toFixed(1)}%;background:${PHC[p]}"></i>${inom ? `<s style="left:${(inom / scale * 100).toFixed(1)}%"></s>` : ''}</div>
+      <div class="small">Media ${f1(s.mean)} A · P95 ${f1(s.p95)} A · máximo el ${fmtMin(s.at)}</div>
+      <div class="small mute">${cnt[q]} contadores monofásicos${ntri ? ` + ${ntri} trifásicos` : ''} · ${(() => { const d = meanAll ? Math.round((s.mean - meanAll) / meanAll * 100) : 0; return d === 0 ? 'en la media de las fases' : `${Math.abs(d)} % ${d > 0 ? 'por encima' : 'por debajo'} de la media de las fases`; })()}</div></div>`;
+  }).join('') + '</div><div class="prof" id="prof"><svg aria-label="Perfil horario medio por fase"></svg></div><p class="small mute">Perfil medio por hora del día. La raya roja de las barras y la línea discontinua del gráfico marcan la corriente nominal del trafo por fase.</p>';
+  out.innerHTML = h;
+  const hours = [0, 1, 2].map(() => Array.from({ length: 24 }, () => [0, 0]));
+  for (const [k, v] of pts) { const hr = Math.floor(k / 60) % 24; for (let q = 0; q < 3; q++) { hours[q][hr][0] += v[q]; hours[q][hr][1]++; } }
+  const prof = hours.map(a => a.map(([s, n]) => n ? s / n : NaN));
+  const box = $('#prof'), svg = box.querySelector('svg');
+  const draw = () => {
+    const W = box.clientWidth, H = box.clientHeight, L = 44, R = 12, T = 14, B = 28;
+    const ymax = Math.max(inom ? inom * 1.05 : 0, ...prof.flat().filter(x => !isNaN(x))) * 1.08 || 1;
+    const x = hr => L + (W - L - R) * hr / 23, y = v => T + (H - T - B) * (1 - v / ymax);
+    let g = '';
+    const step = ymax > 400 ? 100 : ymax > 150 ? 50 : ymax > 60 ? 20 : 10;
+    for (let v = 0; v <= ymax; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+    for (let hr = 0; hr < 24; hr += W < 520 ? 6 : 3) g += `<text x="${x(hr)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--mute)">${hr}h</text>`;
+    if (inom) g += `<line x1="${L}" x2="${W - R}" y1="${y(inom)}" y2="${y(inom)}" stroke="var(--red)" stroke-dasharray="6 4" stroke-width="1.5"/><text x="${W - R}" y="${y(inom) - 5}" text-anchor="end" font-size="12" fill="var(--red)">nominal ${f1(inom)} A</text>`;
+    prof.forEach((a, q) => { const d = a.map((v, hr) => isNaN(v) ? '' : `${hr && !isNaN(a[hr - 1]) ? 'L' : 'M'}${x(hr).toFixed(1)},${y(v).toFixed(1)}`).join(''); g += `<path d="${d}" fill="none" stroke="${PHC[PH[q]]}" stroke-width="2.5"/>`; });
+    g += PH.map((p, q) => `<g transform="translate(${L + 8 + q * 46},${T + 4})"><rect width="14" height="4" y="4" fill="${PHC[p]}"/><text x="18" y="11" font-size="12" fill="var(--ink)">${p}</text></g>`).join('');
+    svg.innerHTML = g;
+  };
+  if (window._profRO) window._profRO.disconnect();
+  window._profRO = new ResizeObserver(draw); window._profRO.observe(box);
+}
+
+// ---- Cálculo ----
+function run() {
+  if (!ds) return;
+  const mode = cfg.mode === 'auto' ? autoLoadMode(ds) : cfg.mode;
+  cfg.methods = {}; MK.forEach(k => cfg.methods[k] = $('#m-' + k).checked);
+  res = analyze(ds, cfg.cnc, cfg.sup, mode, cfg.overrides, cfg.methods, topo && topo.nodes.size ? topo : null);
+  const ctr = ctOf(cfg.cnc);
+  if (ctr && res.meters.some(m => m.phase)) {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    ctr.resumen = { fecha: `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`, contadores: res.meters.length, desequilibrio: imbalance(phaseLoads(res.meters)) };
+    saveCentros();
+  }
+  saveCfg(); renderAll(); renderCentros();
+}
+function lockRO() {
+  if (!RO) return;
+  document.querySelectorAll('select[data-ov], select[data-sal], select[data-merge], input[data-name], #s-num, #o-sup').forEach(x => x.disabled = true);
+  document.querySelectorAll('.card[draggable]').forEach(x => x.draggable = false);
+}
+function renderAll() { renderHeader(); renderFases(); renderEquil(); renderSalidas(); renderTopo(); renderCarga(); renderChecklist(); }
+
+function bars(L, unit, ref) {
+  const mx = Math.max(...L, ...(ref || [0]), 1e-9);
+  return PH.map((p, k) => `<div class="pbar"><span class="ph ${p}">${p}</span><div class="tr"><i style="width:${(L[k] / mx * 100).toFixed(1)}%;background:${PHC[p]}"></i></div><span class="v">${f1(L[k])} ${esc(unit)}</span></div>`).join('');
+}
+const cncLabel = () => { const c = ctOf(cfg.cnc); return c ? `${c.nombre} · ${cfg.cnc}` : cfg.cnc || '—'; };
+function renderHeader() {
+  $('#s-cnc').textContent = cncLabel();
+  $('#s-sup').textContent = cfg.sup || '—';
+  if (!res) return;
+  const mono = res.meters.filter(m => !m.tri).length;
+  $('#s-n').textContent = `${res.meters.length} (${mono} monofásicos)`;
+  const sup = ds.meters.get(cfg.sup); let t0 = Infinity, t1 = -Infinity;
+  if (sup) for (const k of sup.s.keys()) { if (k < t0) t0 = k; if (k > t1) t1 = k; }
+  $('#s-per').textContent = isFinite(t0) ? `${fmtMin(t0).slice(0, 10)} – ${fmtMin(t1).slice(0, 10)}` : '—';
+  const L = phaseLoads(res.meters), im = imbalance(L);
+  $('#r-imb').textContent = f1(im) + ' %';
+  $('#r-imb').classList.toggle('bad', im > 15);
+  $('#r-bars').innerHTML = bars(L, res.unit) + `<div class="small mute">Suma de los contadores por fase${res.mode === 'i' && res.supLoad.some(x => x) ? ` · supervisor: ${res.supLoad.map(f1).join(' / ')} A` : ''}</div>`;
+}
+
+const confChip = m => m.tri ? '' : m.manual ? '<span class="chip c-man">manual</span>' : m.conf === 'revisar' ? '<span class="chip c-baja">revisar</span>' : m.conf === 'alta' ? '<span class="chip c-alta">alta</span>' : m.conf === 'media' ? '<span class="chip c-media">media</span>' : m.conf === 'baja' ? '<span class="chip c-baja">baja</span>' : '<span class="chip c-sin">sin datos</span>';
+function phaseSelect(m) {
+  const v = cfg.overrides[m.id] || '';
+  return `<select data-ov="${esc(m.id)}" aria-label="Fase de ${esc(m.id)}"><option value="">Auto${m.auto ? ' (' + m.auto + ')' : ''}</option>${PH.map(p => `<option ${v === p ? 'selected' : ''}>${p}</option>`).join('')}</select>`;
+}
+const byBadges = m => '<span class="by">' + (m.noData ? '<span class="off">sin lecturas</span>' : '') + Object.entries(m.by).map(([k, b]) => `<span class="${b.phase !== m.phase ? 'off' : ''}" title="${MNAME[k]}: ${b.phase} (confianza ${b.conf})">${k} ${b.phase}</span>`).join('') + '</span>';
+function renderFases() {
+  const out = $('#fases-out');
+  if (!res) return;
+  if (!res.methods.length || !res.meters.some(m => m.auto)) { out.innerHTML = '<p class="note">Ningún método ha podido asignar fases con estos datos. Revisa que los informes traigan tensión (L1v) y, para los métodos V e I, que el supervisor tenga las tres fases. Puedes cambiar el supervisor o los métodos en «Cargar carpeta».</p>'; return; }
+  const q = $('#q').value.trim().toLowerCase(), match = m => !q || m.id.toLowerCase().includes(q);
+  const sal = id => { const s = cfg.salidas.find(x => x.id === cfg.meterSalida[id]); return s ? s.name : ''; };
+  const L = phaseLoads(res.meters);
+  const supL = res.supLoad;
+  let h = `<div class="node cnc"><span>Concentrador</span><b>${esc(cfg.cnc || '(sin identificar)')}</b></div><div class="stem"></div>
+  <div class="node"><span class="mute">Supervisor general</span><b>${esc(cfg.sup || 'sin supervisor')}</b><span class="small mute">${cfg.sup ? (res.stats.V?.samples || 0) + ' muestras de tensión' + (res.mode === 'i' ? ' · corriente medida ' + supL.map(f1).join(' / ') + ' A' : '') : 'las fases son grupos sin nombre real'}</span></div><div class="stem"></div><div class="busbar"></div><div class="stem"></div>
+  <div class="cols">`;
+  PH.forEach((p, k) => {
+    const list = res.meters.filter(m => !m.tri && m.phase === p);
+    const cov = res.mode === 'i' && supL[k] ? ` · ${Math.round(L[k] / supL[k] * 100)} % del supervisor` : '';
+    h += `<div class="col" style="--c:${PHC[p]}"><h3><span><span class="ph ${p}">${p}</span> ${list.length} contadores</span><small>${f1(L[k])} ${esc(res.unit)}${cov}</small></h3>` +
+      list.filter(match).map(m => `<div class="m"><span class="id">${esc(m.id)}${sal(m.id) ? ` <span class="small mute">· ${esc(sal(m.id))}</span>` : ''}<br>${byBadges(m)}</span><span class="small">${f1(m.load[0])} ${esc(res.unit)} ${confChip(m)}</span>${phaseSelect(m)}</div>`).join('') + '</div>';
+  });
+  h += '</div>';
+  const tri = res.meters.filter(m => m.tri && match(m)), none = res.meters.filter(m => !m.tri && !m.phase && match(m));
+  if (tri.length) h += `<div class="extra col" style="--c:var(--ink)"><h3><span><span class="ph RST">RST</span> Trifásicos (${tri.length})</span><small>reparten carga en las tres fases</small></h3>${tri.map(m => `<div class="m"><span class="id">${esc(m.id)}</span><span class="small">${m.load.map(f1).join(' / ')} ${esc(res.unit)}</span><span></span></div>`).join('')}</div>`;
+  if (none.length) h += `<div class="extra col" style="--c:var(--red)"><h3><span>Sin fase asignada (${none.length})</span><small>sin datos de tensión suficientes</small></h3>${none.map(m => `<div class="m"><span class="id">${esc(m.id)}</span><span class="small">${m.n} muestras ${confChip(m)}</span>${phaseSelect(m)}</div>`).join('')}</div>`;
+  const summ = '<div class="msum">' + res.methods.map(k => { const st = res.stats[k]; return `<div><span class="small mute">${k} · ${MNAME[k]}</span><b>${st.n} contadores</b><span class="small mute">${st.n ? Math.round(st.agree / st.n * 100) : 0} % coincide con el resultado final · ${k === 'T' || k === 'P' ? st.samples + ' nodos de topología' : st.samples + ' instantes'}</span></div>`; }).join('') +
+    `<div><span class="small mute">Resultado final</span><b>${res.meters.filter(m => !m.tri && m.conf === 'alta').length} de confianza alta</b><span class="small mute">${res.meters.filter(m => m.conf === 'revisar').length} para revisar · ${res.meters.filter(m => m.conf === 'baja' || m.conf === 'media').length} media o baja</span></div></div>`;
+  const warnG = res.stats.G && !res.stats.G.labeled && res.methods.length === 1 ? '<p class="note small">Sin supervisor con tensión, el método G separa bien los tres grupos pero no sabe cuál es L1, L2 o L3. Comprueba en campo un contador de cada grupo y corrige su fase: así sabrás la del resto.</p>' : '';
+  h = summ + warnG + h;
+  if (sampleTruth) {
+    const mono = res.meters.filter(m => !m.tri && m.phase && !m.manual), ok = mono.filter(m => sampleTruth[m.id] === m.phase).length;
+    h = `<p class="note small">Datos de ejemplo: la aplicación acierta ${ok} de ${mono.length} contadores monofásicos con fase asignada.</p>` + h;
+  }
+  out.innerHTML = h;
+  lockRO();
+}
+
+function currentSuggest() {
+  const scope = $('#e-scope').value;
+  const groupOf = scope === 'global' ? () => '' : id => cfg.meterSalida[id] || '';
+  return suggest(res.meters.filter(m => m.phase), groupOf, { maxPerGroup: Math.max(1, +$('#e-max').value || 6), skipLow: $('#e-skip').checked });
+}
+function renderEquil() {
+  const out = $('#equil-out');
+  if (!res || !res.methods.length) return;
+  const sg = currentSuggest(), ib = imbalance(sg.before), ia = imbalance(sg.after), scope = $('#e-scope').value;
+  const gname = g => g === '' ? (scope === 'global' ? 'Todo el trafo' : 'Sin salida asignada') : (cfg.salidas.find(s => s.id === g)?.name || g);
+  const noSal = scope === 'salida' && !Object.keys(cfg.meterSalida).length;
+  let h = noSal ? '<p class="note small">Todavía no has asignado contadores a salidas: se calcula como un solo grupo. Asígnalos en «Salidas BT» para que los cambios se propongan dentro de cada salida, que es donde se hacen en la práctica.</p>' : '';
+  h += `<div class="g2"><div class="box"><div class="small mute">Desequilibrio</div><div style="font:700 40px 'Inter Tight',Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums">${f1(ib)} % → <span style="color:var(--ok)">${f1(ia)} %</span></div><div class="small mute" style="margin-top:6px">${sg.moves.length} cambios de fase propuestos</div></div>
+  <div class="box"><div class="small mute">Antes</div><div class="pbars">${bars(sg.before, res.unit, sg.after)}</div><div class="small mute" style="margin-top:10px">Después</div><div class="pbars">${bars(sg.after, res.unit, sg.before)}</div></div></div>`;
+  if (sg.moves.length) {
+    h += `<h3 style="margin:24px 0 8px">Cambios a realizar</h3><div class="scroll"><table class="stack"><thead><tr><th>Salida</th><th>Contador</th><th>Cambio</th><th class="n">Carga</th><th class="n">Mejora</th><th>Confianza</th></tr></thead><tbody>` +
+      sg.moves.map(mv => { const m = res.meters.find(x => x.id === mv.id); return `<tr><td>${esc(gname(mv.group))}</td><td><b>${esc(mv.id)}</b></td><td><span class="ph ${mv.from}">${mv.from}</span> → <span class="ph ${mv.to}">${mv.to}</span></td><td class="n">${f1(mv.load)} ${esc(res.unit)}</td><td class="n">−${f1(mv.gain)} pts</td><td>${confChip(m)}</td></tr>`; }).join('') + '</tbody></table></div>';
+    h += `<div class="row" style="margin-top:12px"><button id="b-moves" type="button">Copiar lista de cambios</button></div>`;
+  } else h += '<p class="note">No hay cambios que mejoren el equilibrio más de 1 punto con estos criterios.</p>';
+  if (scope === 'salida' && sg.byGroup.length > 1) {
+    h += `<h3 style="margin:24px 0 8px">Por salida</h3><div class="scroll"><table class="stack"><thead><tr><th>Salida</th><th class="n">Contadores</th><th class="n">L1 / L2 / L3 antes</th><th class="n">Después</th><th class="n">Desequilibrio</th></tr></thead><tbody>` +
+      sg.byGroup.sort((a, b) => String(a.group).localeCompare(String(b.group))).map(g => `<tr><td>${esc(gname(g.group))}</td><td class="n">${g.n}</td><td class="n">${g.before.map(f1).join(' / ')}</td><td class="n">${g.after.map(f1).join(' / ')}</td><td class="n">${f1(imbalance(g.before))} % → ${f1(imbalance(g.after))} %</td></tr>`).join('') + '</tbody></table></div>';
+  }
+  h += '<p class="small mute" style="margin-top:16px">El cambio se hace en la caja general de protección o en la acometida del cliente, pasando el contador al conductor de la fase indicada. Verifica antes la fase en campo en los contadores de confianza media o baja. La carga es la media del periodo; si te preocupa la punta, repite el cálculo con días de máximo consumo.</p>';
+  out.innerHTML = h;
+  const b = $('#b-moves');
+  if (b) b.onclick = () => showCopy('Lista de cambios', 'Pégala en un correo o en una hoja de trabajo.',
+    'Salida;Contador;Fase actual;Fase nueva;Carga (' + res.unit + ')\n' + sg.moves.map(mv => [gname(mv.group), mv.id, mv.from, mv.to, f1(mv.load)].join(';')).join('\n'));
+}
+
+function renderSalidas() {
+  const out = $('#sal-out');
+  if (!res) return;
+  if (!cfg.salidas.length) cfg.salidas = [1, 2, 3, 4].map(i => ({ id: 's' + i, name: 'Salida ' + i }));
+  $('#s-num').value = cfg.salidas.length;
+  const q = $('#q2').value.trim().toLowerCase();
+  const lanes = [{ id: '', name: 'Sin asignar' }, ...cfg.salidas];
+  const opts = id => lanes.map(l => `<option value="${esc(l.id)}" ${(cfg.meterSalida[id] || '') === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+  out.innerHTML = '<div class="board">' + lanes.map(l => {
+    const ms = res.meters.filter(m => (cfg.meterSalida[m.id] || '') === l.id);
+    const L = phaseLoads(ms), cnt = PH.map(p => ms.filter(m => !m.tri && m.phase === p).length);
+    return `<div class="lane" data-lane="${esc(l.id)}"><header>${l.id ? `<input type="text" data-name="${esc(l.id)}" value="${esc(l.name)}" aria-label="Nombre de la salida">` : `<b style="font-family:'Inter Tight',Inter,system-ui,sans-serif">${esc(l.name)}</b>`}
+      <span class="small mute">${ms.length} contadores${l.id ? ' · desequilibrio ' + f1(imbalance(L)) + ' %' : ''}</span>
+      ${l.id ? `<select data-merge="${esc(l.id)}" aria-label="Unir ${esc(l.name)} con otra salida"><option value="">Unir con…</option>${cfg.salidas.filter(x => x.id !== l.id).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>` : ''}
+      <div class="mini">${PH.map((p, k) => `<span style="background:${PHC[p]};color:var(--${p}t)">${p}: ${cnt[k]} · ${f1(L[k])}</span>`).join('')}</div></header>
+      ${ms.filter(m => !q || m.id.toLowerCase().includes(q)).map(m => `<div class="card" draggable="true" data-id="${esc(m.id)}"><span class="ph ${m.tri ? 'RST' : m.phase || 'x'}">${m.tri ? 'RST' : m.phase || '?'}</span><span><b>${esc(m.id)}</b> <span class="mute">${m.tri ? m.load.map(f1).join('/') : f1(m.load[0])} ${esc(res.unit)}</span></span><select data-sal="${esc(m.id)}" aria-label="Salida de ${esc(m.id)}">${opts(m.id)}</select></div>`).join('')}</div>`;
+  }).join('') + '</div>';
+  lockRO();
+}
+function setSalida(id, lane) {
+  if (lane) cfg.meterSalida[id] = lane; else delete cfg.meterSalida[id];
+  saveCfg(); renderSalidas(); renderEquil(); renderFases(); renderChecklist();
+}
+
+// ---- Exportar ----
+let dl = null;
+(window.claude?.use?.('downloads') || Promise.resolve(null)).then(d => dl = d).catch(() => {});
+// ---- Aplicación de escritorio: FTP con curl y copia local por concentrador ----
+let desk = null, ftpList = null;
+const FTP_KEY = 'fasesBT.ftp';
+const ftpCfg = () => ({ proto: $('#ftp-proto').value, host: $('#ftp-host').value.trim(), port: $('#ftp-port').value.trim(), user: $('#ftp-user').value.trim(), pass: $('#ftp-pass').value, dir: $('#ftp-dir').value.trim() || '/', local: $('#ftp-local').value.trim() || 'C:/FasesBT/datos', insecure: $('#ftp-insecure').checked, remember: $('#ftp-remember').checked });
+function ftpSave() { const c = ftpCfg(); if (!c.remember) c.pass = ''; store.set(FTP_KEY, c); }
+function ftpRestore() {
+  const c = store.get(FTP_KEY); if (!c) return;
+  $('#ftp-proto').value = c.proto || 'ftp'; $('#ftp-host').value = c.host || ''; $('#ftp-port').value = c.port || ''; $('#ftp-user').value = c.user || '';
+  $('#ftp-pass').value = c.pass || ''; $('#ftp-dir').value = c.dir || '/'; $('#ftp-local').value = c.local || 'C:/FasesBT/datos';
+  $('#ftp-insecure').checked = !!c.insecure; $('#ftp-remember').checked = !!c.remember;
+}
+const ftpMsg = (t, bad) => { const el = $('#ftp-msg'); el.textContent = t; el.style.color = bad ? 'var(--red)' : ''; };
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#d5dbe0'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#0d0f10'; g.fillRect(28, 40, 200, 14);
+  [['#8b5a2b', 58], ['#141618', 112], ['#8d959c', 166]].forEach(([col, x]) => { g.fillStyle = col; g.fillRect(x, 70, 32, 140); });
+  g.fillStyle = '#e8251a'; g.fillRect(28, 222, 200, 10); return c.toDataURL('image/png');
+}
+function remoteUrl(c, name) {
+  const scheme = c.proto === 'sftp' ? 'sftp' : c.proto === 'ftps-i' ? 'ftps' : 'ftp';
+  const dir = ('/' + c.dir.replace(/^\/+|\/+$/g, '')).replace(/\/$/, '');
+  const enc = p => p.split('/').map(encodeURIComponent).join('/');
+  return `${scheme}://${c.host}${c.port ? ':' + c.port : ''}${enc(dir)}/${name ? encodeURIComponent(name) : ''}`;
+}
+// curl recibe usuario y contraseña por la entrada estándar (-K -), no en la línea de comandos
+function curl(c, args) {
+  return new Promise(async (resolve, reject) => {
+    const win = (await desk.os.platform()) === 'win32';
+    const q = v => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+    const base = ['-sS', '--fail', '--connect-timeout', '20', '-K', '-'];
+    if (c.proto === 'ftps-e') base.push('--ssl-reqd');
+    if (c.insecure) base.push('--insecure');
+    const p = desk.childProcess.spawn(win ? 'curl.exe' : 'curl', base.concat(args));
+    let out = '', err = '';
+    p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
+    p.on('error', reject);
+    p.on('exit', code => resolve({ code, out, err }));
+    const conf = c.user ? `user = ${q(c.user + ':' + c.pass)}\n` : '';
+    p.stdin.write(conf).then(() => p.stdin.end()).catch(() => {});
+  });
+}
+const curlErr = r => (r.err || '').trim().split('\n').pop() || 'código ' + r.code;
+async function localRoot(c) {
+  let p = c.local.replace(/[\\/]+$/, '');
+  if (p.startsWith('~')) p = (await desk.os.homedir()).replace(/\\/g, '/') + p.slice(1);
+  return p.replace(/\\/g, '/');
+}
+async function ftpConnect() {
+  const c = ftpCfg();
+  if (!c.host) { ftpMsg('Escribe el servidor.', true); return; }
+  ftpSave(); ftpMsg('Conectando y leyendo la carpeta…');
+  try {
+    const r = await curl(c, ['--list-only', remoteUrl(c, '')]);
+    if (r.code !== 0) { ftpMsg('No se pudo leer la carpeta del servidor: ' + curlErr(r), true); return; }
+    const names = r.out.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(baseName);
+    ftpList = groupByCnc(names);
+    ftpMsg(`${names.length} archivos en el servidor, de ${ftpList.list.length} concentradores.`);
+    renderCtPick(ftpList, 'ftp');
+  } catch (e) { ftpErr(e); }
+}
+function ftpErr(e) {
+  const m = String(e && e.message || e);
+  if (/^EPERM/.test(m)) ftpMsg('La aplicación no tiene permiso de acceso completo, que necesita para ejecutar curl y guardar los archivos. Actívalo en sus permisos.', true);
+  else if (/^ENOENT/.test(m)) ftpMsg('No encuentro curl en este equipo. Windows 10 y 11 lo traen de serie; en otros sistemas instálalo.', true);
+  else ftpMsg('Error: ' + m, true);
+}
+async function ftpDownload(cnc) {
+  const c = ftpCfg(); ftpSave();
+  const g = ftpList?.list.find(x => x.cnc === cnc); if (!g) return;
+  try {
+    const root = await localRoot(c), dir = `${root}/${cnc}`;
+    await desk.fs.mkdir(dir, { recursive: true });
+    const days = +$('#o-days').value || 0;
+    const want = filterRecent(g.files, days).concat(ftpList.loose.filter(n => /\.(csv|txt)$/i.test(n)));
+    const missing = [];
+    for (const n of want) if (!(await desk.fs.exists(`${dir}/${n}`))) missing.push(n);
+    for (let i = 0; i < missing.length; i += 40) {
+      ftpMsg(`Descargando ${Math.min(i + 40, missing.length)} de ${missing.length} archivos de ${cnc}…`);
+      const args = []; missing.slice(i, i + 40).forEach(n => args.push('-o', `${dir}/${n}`, remoteUrl(c, n)));
+      const r = await curl(c, args);
+      if (r.code !== 0) ftpMsg('Algún archivo no se pudo descargar: ' + curlErr(r), true);
+    }
+    for (const z of want.filter(n => /\.zip$/i.test(n))) { // Windows 10/11 trae tar, que abre .zip
+      const sub = `${dir}/${z.replace(/\.zip$/i, '')}`;
+      if (await desk.fs.exists(sub)) continue;
+      await desk.fs.mkdir(sub, { recursive: true });
+      await desk.childProcess.exec(`tar -xf "${dir}/${z}" -C "${sub}"`).catch(() => {});
+    }
+    await loadLocalCnc(dir, cnc, missing.length);
+  } catch (e) { ftpErr(e); }
+}
+async function listDeep(dir, depth) {
+  const out = [];
+  for (const e of await desk.fs.readdir(dir)) {
+    const p = `${dir}/${e.name}`;
+    if (e.isDirectory && depth < 2) out.push(...await listDeep(p, depth + 1));
+    else if (e.isFile && isDataName(e.name) && !/\.(zip|log)$/i.test(e.name)) out.push(p);
+  }
+  return out;
+}
+async function loadLocalCnc(dir, cnc, nNew, extraDir) {
+  job.start(`Leyendo la carpeta local · ${cnc}`);
+  let paths = await listDeep(dir, 0);
+  const extra = extraDir && await desk.fs.exists(extraDir) ? await listDeep(extraDir, 0) : [];
+  for (const p of paths) { // .zip sin extensión: se abre con tar en una subcarpeta
+    if (p.slice(dir.length + 1).includes('/')) continue;
+    const u = await desk.fs.readFile(p).catch(() => null);
+    if (!u || sniff(u) !== 'zip') continue;
+    const sub = p + '_zip';
+    if (!(await desk.fs.exists(sub))) { await desk.fs.mkdir(sub, { recursive: true }); await desk.childProcess.exec(`tar -xf "${p}" -C "${sub}"`).catch(() => {}); }
+  }
+  paths = await listDeep(dir, 0);
+  const items = [];
+  for (const p of paths) {
+    const u = await desk.fs.readFile(p).catch(() => null);
+    if (u && sniff(u) === 'zip') continue;
+    items.push({ name: p.slice(dir.length + 1), text: async () => bytesToText(u || await desk.fs.readFile(p)) });
+  }
+  for (const p of extra) items.push({ name: '_comunes/' + baseName(p), text: async () => bytesToText(await desk.fs.readFile(p)) });
+  if (nNew !== 0 || !extraDir) ftpMsg(`${nNew} archivos nuevos descargados. Copia local en ${dir}`);
+  await loadItems(items, cnc);
+}
+// Carpeta local que llena el agente de descarga: una subcarpeta por concentrador
+async function localDirList() {
+  try {
+    const root = await localRoot(ftpCfg()); ftpSave();
+    if (!(await desk.fs.exists(root))) { ftpMsg('No existe la carpeta ' + root, true); return; }
+    const list = [];
+    for (const e of await desk.fs.readdir(root)) {
+      if (!e.isDirectory || e.name.startsWith('_')) continue;
+      const files = (await listDeep(`${root}/${e.name}`, 0)).map(baseName);
+      const g = groupByCnc(files.map(f => /^[A-Za-z]{2,4}\d{6,}/.test(f) ? f : e.name + '_' + f));
+      const it = g.list[0] || { files, first: '', last: '', reps: {} };
+      list.push({ cnc: e.name, files, first: it.first, last: it.last, reps: it.reps });
+    }
+    try { mergeCentros(JSON.parse(await desk.fs.readFile(`${root}/centros.json`, 'utf8'))); } catch (e) {}
+    let st = null; try { st = JSON.parse(await desk.fs.readFile(`${root}/_estado/estado.json`, 'utf8')); } catch (e) {}
+    ftpMsg(`${list.length} concentradores en ${root}` + (st ? ` · última descarga del agente: ${String(st.ultima_ejecucion).replace('T', ' ')} (${st.resultado}, ${st.nuevos} nuevos)` : ''));
+    renderCtPick({ list: list.sort((a, b) => a.cnc.localeCompare(b.cnc)), loose: [] }, 'localdir');
+  } catch (e) { ftpErr(e); }
+}
+async function setupDesktop(d) {
+  desk = d;
+  const ok = !!(d && d.fs && d.childProcess);
+  $('#ftp-off').hidden = ok; $('#ftp-on').hidden = !ok;
+  if (ok) {
+    ftpRestore();
+    d.app?.dock?.setIcon(drawIcon()).catch(() => {});
+    $('#ftp-connect').onclick = ftpConnect;
+    $('#ftp-localdir').onclick = localDirList;
+    $('#ftp-open').onclick = async () => { try { const r = await localRoot(ftpCfg()); await d.fs.mkdir(r, { recursive: true }); await d.shell.openPath(r); } catch (e) { ftpErr(e); } };
+    $('#ftp-perm').onclick = () => d.permissions.manage().catch(() => {});
+    return;
+  }
+  try {
+    const st = await d?.install?.state();
+    const b = $('#b-install'), b2 = $('#ftp-install');
+    const open = st === 'installed' && d.install.open;
+    if (open || st === 'available') {
+      [b, b2].forEach(x => { x.hidden = false; x.textContent = open ? 'Abrir la aplicación de escritorio' : 'Instalar como aplicación de escritorio'; x.onclick = () => d.install[open ? 'open' : 'request']().catch(() => {}); });
+    }
+  } catch (e) {}
+}
+(window.claude?.use?.('desktop') || Promise.resolve(null)).then(setupDesktop).catch(() => setupDesktop(null));
+async function saveFile(filename, data, title) {
+  if (dl) { try { await dl.save({ filename, data }); return; } catch (e) { if (e && /declin|cancel|abort/i.test(e.code || e.message || '')) return; } }
+  showCopy(title, `Copia el contenido y guárdalo como ${filename}.`, data);
+}
+function showCopy(t, p, x) {
+  $('#dlg-t').textContent = t; $('#dlg-p').textContent = p; $('#dlg-x').value = x;
+  $('#dlg').showModal();
+}
+$('#dlg-close').onclick = () => $('#dlg').close();
+$('#dlg-copy').onclick = () => { navigator.clipboard.writeText($('#dlg-x').value).then(() => $('#dlg-copy').textContent = 'Copiado', () => { $('#dlg-x').select(); }); };
+
+$('#b-cfg-out').onclick = () => saveFile('configuracion_ct.json', JSON.stringify(cfg, null, 2), 'configuracion_ct.json');
+$('#b-csv').onclick = () => {
+  if (!res) return;
+  const sal = id => cfg.salidas.find(s => s.id === cfg.meterSalida[id])?.name || '';
+  const rows = res.meters.map(m => [m.id, m.tri ? 'trifásico' : 'monofásico', m.phase, m.manual ? 'manual' : m.conf, ...MK.map(k => m.by[k] ? m.by[k].phase + ' (' + m.by[k].conf + ')' : ''), ...m.corr.map(f2), m.n, m.tri ? m.load.map(f1).join('/') : f1(m.load[0]), res.unit, sal(m.id), topo?.nodes.has(m.id) ? topoBranch(topo, m.id) : '', topo?.nodes.get(m.id)?.level ?? '', topo?.nodes.get(m.id)?.snr ?? ''].map(x => x === undefined || (typeof x === 'number' && isNaN(x)) ? '' : x).join(';'));
+  saveFile(`fases_${cfg.cnc || 'ct'}.csv`, 'contador;tipo;fase;confianza;metodo_V;metodo_I;metodo_G;metodo_P;metodo_T;r_L1;r_L2;r_L3;muestras;carga;unidad;salida;rama_prime;nivel_prime;snr\n' + rows.join('\n'), 'Resultados');
+};
+
+// ---- Eventos ----
+$('#f-dir').onchange = e => { loadFiles(e.target.files); e.target.value = ''; };
+$('#f-dir').addEventListener('cancel', () => { reloadCnc = ''; });
+$('#f-files').onchange = e => { loadFiles(e.target.files); e.target.value = ''; };
+$('#f-add').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+document.querySelectorAll('.app-version').forEach(x => x.textContent = 'v' + APP_VERSION);
+$('#f-cfg').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { mergeCfg(JSON.parse(await f.text())); if (ds) { rebuild(); run(); } $('#prog').textContent = 'Configuración importada.'; } catch (er) { $('#prog').textContent = 'El archivo de configuración no es válido.'; } };
+$('#b-sample').onclick = loadSample;
+const drop = $('#drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); loadFiles(e.dataTransfer.files); };
+$('#o-cnc').onchange = e => { cfg.cnc = e.target.value; mergeCfg(getCncCfg(cfg.cnc)); cfg.cnc = e.target.value; rebuild(); run(); };
+$('#o-sup').onchange = e => { cfg.sup = e.target.value; cfg.supManual = true; cfg.supFromCt = false; showSupWhy(); run(); };
+$('#o-mode').onchange = e => { cfg.mode = e.target.value; if (ds) run(); };
+MK.map(k => '#m-' + k).forEach(s => $(s).onchange = () => { if (ds) run(); });
+$('#o-bucket').onchange = () => { if (parsed.length) { rebuild(); run(); } };
+$('#b-run').onclick = () => { run(); location.hash = 'fases'; };
+$('#q').oninput = () => { renderFases(); lockRO(); }; $('#q2').oninput = () => { renderSalidas(); lockRO(); };
+['#e-scope', '#e-max', '#e-skip'].forEach(s => $(s).onchange = renderEquil);
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (RO && (t.dataset.ov !== undefined || t.dataset.sal !== undefined || t.dataset.merge !== undefined || t.dataset.name !== undefined)) return;
+  if (t.dataset.ov !== undefined) { if (t.value) cfg.overrides[t.dataset.ov] = t.value; else delete cfg.overrides[t.dataset.ov]; run(); }
+  else if (t.dataset.sal !== undefined) setSalida(t.dataset.sal, t.value);
+  else if (t.dataset.merge !== undefined && t.value) {
+    const from = t.dataset.merge, to = t.value;
+    for (const k in cfg.meterSalida) if (cfg.meterSalida[k] === from) cfg.meterSalida[k] = to;
+    cfg.salidas = cfg.salidas.filter(x => x.id !== from);
+    saveCfg(); renderSalidas(); renderEquil(); renderFases(); renderTopo();
+  }
+  else if (t.dataset.name !== undefined) { const s = cfg.salidas.find(x => x.id === t.dataset.name); if (s) { s.name = t.value.trim() || s.name; saveCfg(); renderEquil(); renderFases(); } }
+});
+$('#b-sal').onclick = () => {
+  const n = Math.min(24, Math.max(1, +$('#s-num').value || 1));
+  const cur = cfg.salidas;
+  cfg.salidas = Array.from({ length: n }, (_, i) => cur[i] || { id: 's' + (i + 1) + '_' + Date.now().toString(36), name: 'Salida ' + (i + 1) });
+  const ids = new Set(cfg.salidas.map(s => s.id));
+  for (const k in cfg.meterSalida) if (!ids.has(cfg.meterSalida[k])) delete cfg.meterSalida[k];
+  saveCfg(); renderSalidas(); renderEquil();
+};
+$('#ct-pick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-pick]'); if (!b) return;
+  if (b.dataset.origin === 'ftp') ftpDownload(b.dataset.pick);
+  else if (b.dataset.origin === 'localdir') (async () => { const root = await localRoot(ftpCfg()); await loadLocalCnc(`${root}/${b.dataset.pick}`, b.dataset.pick, 0, `${root}/_comunes`); })().catch(ftpErr);
+  else if (pendingItems) chooseCnc(pendingItems, b.dataset.pick);
+});
+const salOut = $('#sal-out');
+salOut.addEventListener('dragstart', e => { const c = e.target.closest?.('.card'); if (c) e.dataTransfer.setData('text/plain', c.dataset.id); });
+salOut.addEventListener('dragover', e => { const l = e.target.closest('.lane'); if (l) { e.preventDefault(); l.classList.add('over'); } });
+salOut.addEventListener('dragleave', e => { const l = e.target.closest('.lane'); if (l) l.classList.remove('over'); });
+salOut.addEventListener('drop', e => { if (RO) return; const l = e.target.closest('.lane'); if (!l) return; e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (id) setSalida(id, l.dataset.lane); });
+
+
+// ---- Topología ----
+function renderTopo() {
+  const out = $('#topo-out');
+  if (!topo || !topo.nodes.size) { out.innerHTML = '<p class="note">No hay datos de topología. Pide el informe <b>S11</b> al concentrador o exporta la tabla de «Topología de la red» de su web como CSV con las columnas <code>contador;padre;nivel;snr</code>, y añádelo a la carpeta.</p>'; return; }
+  if (!topo.resolved) { out.innerHTML = `<p class="note">He leído ${topo.nodes.size} nodos, pero no consigo saber de qué switch cuelga cada uno. Campos encontrados: <code>${esc(topo.keys.join(', '))}</code>. Pásame uno de estos archivos y adapto la lectura.</p>`; return; }
+  const byId = new Map((res?.meters || []).map(m => [m.id, m]));
+  const sal = id => cfg.salidas.find(x => x.id === cfg.meterSalida[id])?.name || '';
+  const weakOnly = $('#t-weak').checked, deep = Math.max(2, topo.maxLevel);
+  const isWeak = n => n.level >= deep || (!isNaN(n.snr) && n.snr <= 1) || (n.info && (n.info.estado && n.info.estado !== 'A' || n.info.act < 95));
+  const infoTags = x => !x ? '' : (x.estado ? `<span class="tag ${x.estado !== 'A' ? 'warn' : ''}">estado ${esc(x.estado)}</span>` : '') + (!isNaN(x.act) ? `<span class="tag ${x.act < 95 ? 'warn' : ''}">${x.act} % comunicación</span>` : '') + (x.modelo ? `<span class="tag">${esc(x.modelo)}</span>` : '');
+  const sws = [...topo.nodes.values()].filter(n => n.isSwitch).length, weak = [...topo.nodes.values()].filter(isWeak);
+  const row = n => {
+    const m = byId.get(n.id), ph = m ? (m.tri ? 'RST' : m.phase || 'x') : 'x';
+    return `<span class="ph ${ph}">${ph === 'x' ? '?' : ph}</span><span class="tid">${esc(n.id)}</span>` +
+      (n.isSwitch ? (n.children.length ? `<span class="tag">switch · ${n.children.length} colgados</span>` : '<span class="tag warn">switch sin colgados</span>') : '') +
+      (n.mac && n.mac !== n.id ? `<span class="tag">${esc(n.mac)}</span>` : '') +
+      `<span class="tag">nivel ${isNaN(n.level) ? '?' : n.level}</span>` + (!isNaN(n.snr) ? `<span class="tag ${n.snr <= 1 ? 'warn' : ''}">señal ${f1(n.snr).replace(',0', '')}</span>` : '') +
+      infoTags(n.info) + (n.level >= deep ? '<span class="tag warn">lejano</span>' : '') + (sal(n.id) ? `<span class="tag">${esc(sal(n.id))}</span>` : '') + (m ? confChip(m) : '');
+  };
+  const draw = (id, guard) => {
+    const n = topo.nodes.get(id); if (!n || guard > 40) return '';
+    const kids = n.children.slice().sort((a, b) => (topo.nodes.get(b).isSwitch - topo.nodes.get(a).isSwitch) || a.localeCompare(b));
+    if (!kids.length) return `<div class="trow">${row(n)}</div>`;
+    return `<details open><summary class="trow sw"><span class="tw"></span>${row(n)}</summary><div class="kids">${kids.map(k => draw(k, guard + 1)).join('')}</div></details>`;
+  };
+  const desc = id => topo.nodes.get(id).children.reduce((s, c) => s + 1 + desc(c), 0);
+  const branches = topo.baseKids.filter(id => topo.nodes.get(id).isSwitch).map(id => {
+    const ids = []; const walk = x => { ids.push(x); topo.nodes.get(x).children.forEach(walk); }; walk(id);
+    const ns = ids.map(x => topo.nodes.get(x));
+    return { id, n: ids.length, sw: ns.filter(x => x.isSwitch).length, lv: Math.max(...ns.map(x => x.level)), far: ns.filter(isWeak).length };
+  }).sort((x, y) => y.n - x.n);
+  const direct = topo.baseKids.filter(id => !topo.nodes.get(id).isSwitch).length;
+  const mapNote = !topo.mapped ? `<p class="note small">Los nodos del S11 vienen identificados por su <b>MAC PLC</b>, no por el número de contador, así que todavía no puedo unir la topología con las fases ni con las salidas. Añade a la carpeta la relación MAC–contador: un CSV <code>contador;mac</code> exportado de la tabla de contadores del concentrador, o el S06 si incluye la MAC.</p>` : topo.macOnly ? `<p class="note small">${topo.macOnly} nodos siguen identificados solo por MAC: no aparecen en la relación MAC–contador.</p>` : '';
+  let h = mapNote + `<div class="tsum"><div><span>Nodos</span><b>${topo.nodes.size}</b></div><div><span>Switches</span><b>${sws}</b></div><div><span>Nivel máximo</span><b>${topo.maxLevel}</b></div><div><span>Ramas desde el concentrador</span><b>${topo.baseKids.filter(id => topo.nodes.get(id).isSwitch).length}</b></div><div><span>Lejanos o con fallos</span><b>${weak.length}</b></div><div><span>Sin padre conocido</span><b>${topo.orphans.length}</b></div></div>`;
+  if (!weakOnly) h += `<h3 style="margin:0 0 6px">Ramas que salen del concentrador</h3><div class="scroll" style="margin-bottom:18px"><table class="stack"><thead><tr><th>Switch de cabecera</th><th class="n">Nodos en la rama</th><th class="n">Switches</th><th class="n">Nivel máx.</th><th class="n">Lejanos o con fallos</th></tr></thead><tbody>` +
+    branches.map(b => `<tr><td><b>${esc(b.id)}</b></td><td class="n">${b.n}</td><td class="n">${b.sw}</td><td class="n">${b.lv}</td><td class="n">${b.far}</td></tr>`).join('') +
+    `<tr><td class="mute">Conectados directamente al concentrador</td><td class="n">${direct}</td><td class="n">—</td><td class="n">0</td><td class="n">0</td></tr></tbody></table></div>`;
+  if (weakOnly) {
+    h += (topo.notInTopo.length ? '<div class="ttree" style="margin-bottom:10px">' + topo.notInTopo.map(x => `<div class="trow"><span class="ph x">?</span><span class="tid">${esc(x.id)}</span>${infoTags(x)}<span class="tag warn">sin registrar en PRIME</span><span class="small mute">última comunicación ${esc(x.ultima || '—')}</span></div>`).join('') + '</div>' : '') +
+      (weak.length ? '<div class="ttree">' + weak.sort((a, b) => b.level - a.level).map(n => `<div class="trow">${row(n)}<span class="small mute">vía ${esc(n.parent === 'BASE' ? 'concentrador' : n.parent)}</span></div>`).join('') + '</div>' : '<p class="mute">Ningún contador lejano ni con fallos.</p>');
+    h += '<p class="small mute">Aparecen los contadores del nivel más profundo, los que tienen estado distinto de A (TF, PF…) y los que se comunican menos del 95 % del tiempo. Fíjate en el «vía»: si varios dependen del mismo switch, el problema suele estar en ese switch o en su tramo de cable.</p>';
+  } else {
+    h += `<div class="ttree"><div class="trow sw" style="border-bottom:3px solid var(--ink)"><span class="tid">Concentrador ${esc(cfg.cnc)}</span></div>` +
+      topo.baseKids.slice().sort((a, b) => (topo.nodes.get(b).isSwitch - topo.nodes.get(a).isSwitch) || a.localeCompare(b)).map(id => draw(id, 0)).join('') + '</div>';
+    if (topo.notInTopo.length) h += `<h3 style="margin:18px 0 6px">En la tabla de contadores pero sin registrar en la red PRIME (${topo.notInTopo.length})</h3><div class="ttree">${topo.notInTopo.map(x => `<div class="trow"><span class="ph x">?</span><span class="tid">${esc(x.id)}</span><span class="tag">${esc(x.mac)}</span>${infoTags(x)}<span class="small mute">última comunicación ${esc(x.ultima || '—')}</span></div>`).join('')}</div><p class="small mute">Son los que ahora mismo no cuelgan de ningún switch: los primeros a revisar en campo.</p>`;
+    if (topo.orphans.length) h += `<h3 style="margin:18px 0 6px">Sin padre conocido (${topo.orphans.length})</h3><div class="ttree">${topo.orphans.map(id => `<div class="trow">${row(topo.nodes.get(id))}</div>`).join('')}</div>`;
+  }
+  out.innerHTML = h;
+}
+function salidasFromTopo() {
+  if (!topo || !topo.resolved) { $('#b-sal-topo').textContent = 'No hay topología cargada'; return; }
+  if (!topo.mapped) { $('#b-sal-topo').textContent = 'Falta la relación MAC–contador'; return; }
+  undoSal = JSON.stringify({ salidas: cfg.salidas, meterSalida: cfg.meterSalida });
+  const groups = new Map();
+  for (const id of topo.nodes.keys()) { const b = topoBranch(topo, id); if (!b || b === 'BASE') continue; if (!groups.has(b)) groups.set(b, []); groups.get(b).push(id); }
+  const list = [...groups.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 24);
+  cfg.salidas = list.map(([sw], i) => ({ id: 't' + (i + 1) + '_' + Date.now().toString(36), name: 'Rama ' + (i + 1) + ' (' + sw + ')' }));
+  cfg.meterSalida = {};
+  list.forEach(([, ids], i) => ids.forEach(id => cfg.meterSalida[id] = cfg.salidas[i].id));
+  $('#b-sal-undo').hidden = false;
+  saveCfg(); renderSalidas(); renderEquil(); renderFases(); renderTopo();
+}
+$('#b-sal-topo').onclick = salidasFromTopo;
+$('#b-sal-undo').onclick = () => { if (!undoSal) return; const u = JSON.parse(undoSal); cfg.salidas = u.salidas; cfg.meterSalida = u.meterSalida; undoSal = null; $('#b-sal-undo').hidden = true; saveCfg(); renderSalidas(); renderEquil(); renderFases(); renderTopo(); };
+$('#t-weak').onchange = renderTopo;
+
+
+
+// ---- Modo GitHub: acceso con cuenta de GitHub y datos compartidos en un repositorio privado ----
+const GH_API = 'https://api.github.com';
+const ghStore = { get() { try { return localStorage.getItem('fasesBT.gh.token') || sessionStorage.getItem('fasesBT.gh.token') || ''; } catch (e) { return ''; } },
+  set(t, keep) { try { (keep ? localStorage : sessionStorage).setItem('fasesBT.gh.token', t); } catch (e) {} },
+  clear() { try { localStorage.removeItem('fasesBT.gh.token'); sessionStorage.removeItem('fasesBT.gh.token'); } catch (e) {} } };
+async function gh(method, path, body, token) {
+  const r = await fetch(GH_API + path, { method, headers: { Authorization: 'Bearer ' + (token || GH.token), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.message || 'Error ' + r.status); e.status = r.status; throw e; }
+  return j;
+}
+const b64enc = s => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0)));
+async function ghRead() {
+  try {
+    const f = await gh('GET', `/repos/${GH.repo}/contents/estado.json?ref=${encodeURIComponent(GH.branch)}`);
+    return { sha: f.sha, data: JSON.parse(b64dec(f.content)) };
+  } catch (e) { if (e.status === 404) return { sha: null, data: { version: 1, centros: [], cnc: {} } }; throw e; }
+}
+const ghPending = { centros: false, cnc: new Set() };
+let ghTimer = null, ghBusy = false;
+function ghQueue(kind, cnc) {
+  if (kind === 'centros') ghPending.centros = true; else ghPending.cnc.add(cnc);
+  clearTimeout(ghTimer); ghTimer = setTimeout(ghFlush, 2500);
+  srvMsg('Cambios pendientes de guardar…');
+}
+async function ghFlush() {
+  if (ghBusy) { ghTimer = setTimeout(ghFlush, 1000); return; }
+  if (!ghPending.centros && !ghPending.cnc.size) return;
+  ghBusy = true;
+  const what = [ghPending.centros ? 'centros' : '', ...ghPending.cnc].filter(Boolean);
+  try {
+    for (let intento = 0; intento < 4; intento++) {
+      // Se parte siempre de la última versión del repositorio y se aplican encima los cambios propios
+      const cur = await ghRead(), d = cur.data;
+      d.version = 1; d.cnc = d.cnc || {};
+      if (ghPending.centros) d.centros = centros;
+      for (const c of ghPending.cnc) d.cnc[c] = Object.assign({}, sharedCnc[c], { actualizado: new Date().toISOString(), por: GH.login });
+      d.actualizado = new Date().toISOString(); d.por = GH.login;
+      try {
+        await gh('PUT', `/repos/${GH.repo}/contents/estado.json`, { message: `Fases BT: ${what.join(', ')} (${GH.login})`, content: b64enc(JSON.stringify(d, null, 2)), branch: GH.branch, ...(cur.sha ? { sha: cur.sha } : {}) });
+        ghPending.centros = false; ghPending.cnc.clear();
+        srvMsg('Guardado en GitHub'); break;
+      } catch (e) {
+        if ((e.status === 409 || e.status === 422) && intento < 3) continue; // otro usuario guardó a la vez: se reintenta
+        throw e;
+      }
+    }
+  } catch (e) { srvMsg('No se pudo guardar en GitHub: ' + e.message, true); }
+  ghBusy = false;
+}
+addEventListener('beforeunload', e => { if (REMOTE === 'gh' && (ghPending.centros || ghPending.cnc.size)) { ghFlush(); e.preventDefault(); } });
+async function ghLogin(token, keep, silent) {
+  const err = $('#gh-err'); err.textContent = '';
+  try {
+    const u = await gh('GET', '/user', null, token);
+    let repo;
+    try { repo = await gh('GET', `/repos/${GH.repo}`, null, token); }
+    catch (e) { throw new Error(e.status === 404 ? `Tu token no tiene acceso al repositorio de datos ${GH.repo}. Pide acceso al administrador o revisa el token.` : e.message); }
+    GH.token = token; GH.login = u.login; GH.nombre = u.name || u.login;
+    GH.admin = !!(repo.permissions && (repo.permissions.push || repo.permissions.admin));
+    GH.branch = GH.branch || repo.default_branch || 'main';
+    ghStore.set(token, keep);
+    REMOTE = 'gh'; RO = !GH.admin;
+    const st = await ghRead();
+    centros = Array.isArray(st.data.centros) ? st.data.centros : []; sharedCnc = st.data.cnc || {};
+    document.body.classList.remove('gh-wait'); $('#gh-login').hidden = true;
+    document.body.classList.add('srv'); document.body.classList.toggle('ro', RO);
+    $('#ftp-box').hidden = true; $('#acct').hidden = false; $('#acct-pass').hidden = true;
+    $('#acct-name').textContent = `${GH.nombre} (GitHub) · ${GH.admin ? 'administrador' : 'consulta'}`;
+    $('#nav-usuarios').hidden = !GH.admin;
+    $('#acct-out').onclick = () => { ghStore.clear(); location.reload(); };
+    renderCentros(); renderChecklist(); lockRO();
+    if (GH.admin) ghUsers();
+    if (cfg.cnc && ds) { mergeCfg(getCncCfg(cfg.cnc)); applyCentro(); rebuild(); run(); }
+  } catch (e) {
+    if (e.status === 401) { ghStore.clear(); err.textContent = 'El token no es válido o ha caducado.'; }
+    else err.textContent = e.message;
+    if (silent) { document.body.classList.add('gh-wait'); $('#gh-login').hidden = false; }
+  }
+}
+async function ghUsers() {
+  $('#usr-form').hidden = true;
+  $('#usr-msg').innerHTML = `Los usuarios se gestionan en GitHub: <a href="https://github.com/${esc(GH.repo)}/settings/access">acceso al repositorio ${esc(GH.repo)}</a>. Permiso <b>Read</b> = consulta; <b>Write</b> o superior = administrador.`;
+  try {
+    const list = await gh('GET', `/repos/${GH.repo}/collaborators?per_page=100&affiliation=all`);
+    $('#usr-out').innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Usuario de GitHub</th><th>Permiso</th><th>En la aplicación</th></tr></thead><tbody>` +
+      list.map(u => { const adm = u.permissions && (u.permissions.push || u.permissions.admin); return `<tr><td><b>${esc(u.login)}</b>${u.login === GH.login ? ' <span class="small mute">(tú)</span>' : ''}</td><td>${esc(u.role_name || (adm ? 'write' : 'read'))}</td><td>${adm ? 'Administrador' : 'Consulta'}</td></tr>`; }).join('') + '</tbody></table></div>';
+  } catch (e) { $('#usr-out').innerHTML = `<p class="note small">No se pudo leer la lista de usuarios: ${esc(e.message)}. Con un token que solo da permiso de contenido es normal; gestiona el acceso en GitHub.</p>`; }
+}
+async function ghInit() {
+  if (SRV || !/^https?:$/.test(location.protocol)) return;
+  let c = null;
+  try { const r = await fetch('config.json', { cache: 'no-store' }); if (r.ok) c = await r.json(); } catch (e) {}
+  if (!c || !/^[\w.-]+\/[\w.-]+$/.test(c.repo_datos || '')) return;
+  GH = { repo: c.repo_datos, branch: c.rama || '' };
+  $('#gh-repo').textContent = GH.repo;
+  $('#gh-form').onsubmit = e => { e.preventDefault(); const t = $('#gh-token').value.trim(); if (t) ghLogin(t, $('#gh-keep').checked); };
+  const t = ghStore.get();
+  if (t) ghLogin(t, !!localStorage.getItem('fasesBT.gh.token'), true);
+  else { document.body.classList.add('gh-wait'); $('#gh-login').hidden = false; }
+}
+
+// ---- Sesión, contraseña y usuarios (solo con servidor) ----
+async function srvInit() {
+  if (!SRV) return;
+  document.body.classList.add('srv'); if (RO) document.body.classList.add('ro');
+  $('#ftp-box').hidden = true;
+  $('#acct').hidden = false;
+  $('#acct-name').textContent = `${SRV.nombre} · ${SRV.rol === 'admin' ? 'administrador' : 'consulta'}`;
+  if (SRV.rol === 'admin') $('#nav-usuarios').hidden = false;
+  $('#acct-out').onclick = async () => { try { await api('POST', '/api/logout'); } catch (e) {} location.href = '/'; };
+  $('#acct-pass').onclick = () => openPass(false);
+  try {
+    const st = await api('GET', '/api/estado');
+    centros = Array.isArray(st.centros) ? st.centros : []; sharedCnc = st.cnc || {};
+    renderCentros(); renderChecklist();
+  } catch (e) { srvMsg('No se pudieron leer los datos compartidos: ' + e.message, true); }
+  if (SRV.debe_cambiar) openPass(true);
+  if (SRV.rol === 'admin') loadUsers();
+}
+function openPass(forced) {
+  $('#pw-forced').hidden = !forced; $('#pw-cancel').hidden = forced; $('#pw-err').textContent = '';
+  ['#pw-old', '#pw-new', '#pw-new2'].forEach(s => $(s).value = '');
+  $('#pw-dlg').showModal();
+}
+$('#pw-cancel').onclick = () => $('#pw-dlg').close();
+$('#pw-dlg').addEventListener('cancel', e => { if (!$('#pw-forced').hidden) e.preventDefault(); });
+$('#pw-form').onsubmit = async e => {
+  e.preventDefault();
+  const n = $('#pw-new').value;
+  if (n !== $('#pw-new2').value) { $('#pw-err').textContent = 'Las dos contraseñas nuevas no coinciden.'; return; }
+  try { await api('POST', '/api/clave', { actual: $('#pw-old').value, nueva: n }); $('#pw-dlg').close(); srvMsg('Contraseña cambiada'); SRV.debe_cambiar = false; }
+  catch (er) { $('#pw-err').textContent = er.message; }
+};
+const genPass = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = crypto.getRandomValues(new Uint32Array(14)); return [...r].map(x => c[x % c.length]).join(''); };
+let usrDel = null;
+async function loadUsers() {
+  try { renderUsers(await api('GET', '/api/usuarios')); } catch (e) { $('#usr-out').innerHTML = `<p class="note small">${esc(e.message)}</p>`; }
+}
+function renderUsers(list) {
+  $('#usr-out').innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Último acceso</th><th></th></tr></thead><tbody>` +
+    list.map(u => `<tr><td><b>${esc(u.usuario)}</b>${u.usuario === SRV.usuario ? ' <span class="small mute">(tú)</span>' : ''}</td><td>${esc(u.nombre)}</td>
+      <td><select data-urol="${esc(u.usuario)}" aria-label="Rol de ${esc(u.usuario)}"><option value="consulta" ${u.rol === 'consulta' ? 'selected' : ''}>Consulta</option><option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Administrador</option></select></td>
+      <td>${u.activo ? 'Activo' : '<span class="warn-t">Desactivado</span>'}${u.debe_cambiar ? '<br><span class="small mute">debe cambiar la contraseña</span>' : ''}</td>
+      <td class="small">${u.ultimo_acceso ? esc(u.ultimo_acceso.slice(0, 16).replace('T', ' ')) : '—'}</td>
+      <td><div class="acts"><button type="button" data-ureset="${esc(u.usuario)}">Nueva contraseña</button><button type="button" data-uact="${esc(u.usuario)}" data-v="${u.activo ? '0' : '1'}">${u.activo ? 'Desactivar' : 'Activar'}</button><button type="button" data-udel="${esc(u.usuario)}">${usrDel === u.usuario ? 'Confirmar borrado' : 'Borrar'}</button></div></td></tr>`).join('') + '</tbody></table></div>';
+}
+const usrMsg = (t, bad) => { const el = $('#usr-msg'); el.innerHTML = t; el.style.color = bad ? 'var(--red)' : ''; };
+$('#usr-gen').onclick = () => { $('#usr-pass').value = genPass(); };
+$('#usr-form').onsubmit = async e => {
+  e.preventDefault();
+  const body = { usuario: $('#usr-user').value.trim(), nombre: $('#usr-name').value.trim(), rol: $('#usr-rol').value, clave: $('#usr-pass').value };
+  try { await api('POST', '/api/usuarios', body); usrMsg(`Usuario <b>${esc(body.usuario)}</b> creado. Contraseña temporal: <code>${esc(body.clave)}</code>. Dásela por un canal seguro; tendrá que cambiarla al entrar.`); e.target.reset(); loadUsers(); }
+  catch (er) { usrMsg(esc(er.message), true); }
+};
+$('#usr-out').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.ureset) { const p = genPass(); await api('PUT', '/api/usuarios/' + encodeURIComponent(b.dataset.ureset), { clave: p }); usrMsg(`Nueva contraseña temporal para <b>${esc(b.dataset.ureset)}</b>: <code>${esc(p)}</code>`); }
+    else if (b.dataset.uact) { await api('PUT', '/api/usuarios/' + encodeURIComponent(b.dataset.uact), { activo: b.dataset.v === '1' }); usrMsg(''); }
+    else if (b.dataset.udel) {
+      if (usrDel !== b.dataset.udel) { usrDel = b.dataset.udel; return loadUsers(); }
+      await api('DELETE', '/api/usuarios/' + encodeURIComponent(usrDel)); usrMsg(`Usuario <b>${esc(usrDel)}</b> borrado.`); usrDel = null;
+    }
+    loadUsers();
+  } catch (er) { usrMsg(esc(er.message), true); loadUsers(); }
+});
+$('#usr-out').addEventListener('change', async e => {
+  const s = e.target; if (!s.dataset.urol) return;
+  try { await api('PUT', '/api/usuarios/' + encodeURIComponent(s.dataset.urol), { rol: s.value }); usrMsg(''); } catch (er) { usrMsg(esc(er.message), true); }
+  loadUsers();
+});
+
+renderCentros();
+renderChecklist();
+srvInit();
+ghInit();
+route();
+}
+
+</script>
+</body>
+</html>

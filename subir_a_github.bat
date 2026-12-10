@@ -1,5 +1,5 @@
 @echo off
-rem Subida automatica a GitHub - Fases y salidas BT - herramienta v1.0.1
+rem Subida automatica a GitHub - Fases y salidas BT - herramienta v1.0.2
 rem Doble clic para subir esta carpeta al repositorio fases-bt con el mensaje "vX.Y.Z: resumen".
 rem Opciones: subir_a_github.bat -NuevoToken   |   subir_a_github.bat -SinRelease
 chcp 65001 >nul

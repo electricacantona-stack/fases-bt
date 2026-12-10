@@ -5,6 +5,12 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.11.0 — 2026-12-10
+- Panel de proceso al cargar, añadir archivos o volver a leer la carpeta: barra de progreso con el archivo en curso, etapas (leer, identificar, calcular, actualizar) y resumen final.
+- El resumen indica archivos leídos por tipo, rechazados por ser de otro concentrador, con error o sin lecturas, y qué ha cambiado (lecturas del supervisor, contadores con tensión y datos que faltan, antes → después). Si no cambia nada, explica por qué.
+- «Volver a leer la carpeta» abre directamente el mismo centro.
+- El panel se minimiza al hacer clic fuera para no tapar la página.
+
 ### v1.10.0 — 2026-12-10
 - Cada aviso de datos que faltan trae sus botones de carga: elegir carpeta, añadir archivos (S14, S26, S02, S11, tabla) sin perder lo ya cargado, crear o editar el centro, elegir supervisor e ir a salidas.
 - Los archivos que se añaden y son de otro concentrador se rechazan con aviso.
@@ -57,6 +63,10 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 - Descarga incremental por concentrador, extensión por contenido, .gz y .zip, programación en Windows.
 
 ## Herramientas
+
+### subir_a_github v1.0.2 — 2026-12-10
+- Corregido el error 422 al subir archivos vacíos (`.nojekyll`): van directos en el árbol del commit.
+- Si GitHub rechaza algo, se muestra su mensaje y el archivo afectado.
 
 ### subir_a_github v1.0.1 — 2026-12-10
 - El token se lee del portapapeles (en la ventana de comandos Ctrl+V no pega en campos ocultos) y se valida su formato antes de guardarlo.

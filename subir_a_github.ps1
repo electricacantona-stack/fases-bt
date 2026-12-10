@@ -1,5 +1,5 @@
 ﻿<#
-  Subida automática a GitHub · Fases y salidas BT · herramienta v1.0.1
+  Subida automática a GitHub · Fases y salidas BT · herramienta v1.0.2
 
   Sube el contenido de esta carpeta al repositorio de GitHub en UN solo commit con el mensaje
   "vX.Y.Z: resumen" (X.Y.Z sale del archivo VERSION) y, si quieres, crea la Release vX.Y.Z con
@@ -78,7 +78,9 @@ function GH([string]$Metodo, [string]$Ruta, $Cuerpo) {
       $causa = $_.Exception.Message; if ($_.Exception.InnerException) { $causa += ' · ' + $_.Exception.InnerException.Message }
       $e = New-Object Exception ("No se pudo conectar con GitHub ({0} {1}): {2}. Revisa la conexión a internet, el proxy o el antivirus." -f $Metodo, $Ruta, $causa)
     } else {
-      $e = New-Object Exception ("GitHub respondió {0} en {1} {2}" -f $code, $Metodo, $Ruta)
+      $detalle = ''
+      try { $sr = New-Object IO.StreamReader($_.Exception.Response.GetResponseStream(), [Text.Encoding]::UTF8); $j = $sr.ReadToEnd() | ConvertFrom-Json; $detalle = ' · ' + $j.message; if ($j.errors) { $detalle += ' (' + (($j.errors | ForEach-Object { $_.message + $_.code }) -join '; ') + ')' } } catch { }
+      $e = New-Object Exception ("GitHub respondió {0} en {1} {2}{3}" -f $code, $Metodo, $Ruta, $detalle)
     }
     $e.Data['codigo'] = $code
     throw $e
@@ -149,8 +151,14 @@ try {
   foreach ($f in $archivos) {
     $i++
     Write-Progress -Activity 'Subiendo a GitHub' -Status $f.Rel -PercentComplete (100 * $i / @($archivos).Count)
-    $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.Ruta))
-    $blob = GH 'POST' "/repos/$Repo/git/blobs" @{ content = $b64; encoding = 'base64' }
+    $bytes = [IO.File]::ReadAllBytes($f.Ruta)
+    if ($bytes.Length -eq 0) {
+      # GitHub no admite blobs vacíos por /git/blobs: el archivo vacío (p. ej. .nojekyll) va directo en el árbol
+      $arbol += @{ path = $f.Rel; mode = '100644'; type = 'blob'; content = '' }
+      continue
+    }
+    try { $blob = GH 'POST' "/repos/$Repo/git/blobs" @{ content = [Convert]::ToBase64String($bytes); encoding = 'base64' } }
+    catch { $x = New-Object Exception ("Al subir '$($f.Rel)': " + $_.Exception.Message); $x.Data['codigo'] = $_.Exception.Data['codigo']; throw $x }
     $arbol += @{ path = $f.Rel; mode = '100644'; type = 'blob'; sha = $blob.sha }
   }
   Write-Progress -Activity 'Subiendo a GitHub' -Completed
