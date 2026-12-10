@@ -135,6 +135,9 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Herramientas
 
+### subir_a_github v1.0.3 — 2026-12-10
+- La Release crea antes la etiqueta vX.Y.Z y reintenta si GitHub responde 500 (comprobando si ya se creó). Si el commit ya está subido, al volver a ejecutar dice «No hay cambios» y solo crea la Release.
+
 ### subir_a_github v1.0.2 — 2026-12-10
 - Corregido el error 422 al subir archivos vacíos (`.nojekyll`): van directos en el árbol del commit.
 - Si GitHub rechaza algo, se muestra su mensaje y el archivo afectado.

@@ -1,5 +1,5 @@
 ﻿<#
-  Subida automática a GitHub · Fases y salidas BT · herramienta v1.0.2
+  Subida automática a GitHub · Fases y salidas BT · herramienta v1.0.3
 
   Sube el contenido de esta carpeta al repositorio de GitHub en UN solo commit con el mensaje
   "vX.Y.Z: resumen" (X.Y.Z sale del archivo VERSION) y, si quieres, crea la Release vX.Y.Z con
@@ -181,7 +181,26 @@ try {
     } else {
       $r = Read-Host "¿Crear la Release v$Version en GitHub? (s/N)"
       if ($r -match '^[sS]') {
-        $rel = GH 'POST' "/repos/$Repo/releases" @{ tag_name = "v$Version"; target_commitish = $Rama; name = "v$Version"; body = $(if ($notas) { $notas } else { $Resumen }) }
+        # 1) La etiqueta vX.Y.Z se crea primero apuntando al último commit de la rama (así GitHub no tiene que crearla al hacer la Release)
+        $shaRama = (GH 'GET' "/repos/$Repo/git/ref/heads/$Rama" $null).object.sha
+        $hayTag = $false
+        try { [void](GH 'GET' "/repos/$Repo/git/ref/tags/v$Version" $null); $hayTag = $true } catch { }
+        if (-not $hayTag) { [void](GH 'POST' "/repos/$Repo/git/refs" @{ ref = "refs/tags/v$Version"; sha = $shaRama }); Write-Host "Etiqueta v$Version creada." }
+        # 2) La Release, con reintentos: GitHub a veces responde 500 aunque la haya creado
+        $cuerpo = $(if ($notas) { $notas } else { $Resumen })
+        if ($cuerpo.Length -gt 20000) { $cuerpo = $cuerpo.Substring(0, 20000) + "`n…" }
+        $rel = $null
+        for ($intento = 1; $intento -le 3 -and -not $rel; $intento++) {
+          try { $rel = GH 'POST' "/repos/$Repo/releases" @{ tag_name = "v$Version"; name = "v$Version"; body = $cuerpo } }
+          catch {
+            $cod = [int]$_.Exception.Data['codigo']
+            if ($cod -lt 500 -and $cod -ne 422) { throw }
+            Start-Sleep -Seconds (3 * $intento)
+            try { $rel = GH 'GET' "/repos/$Repo/releases/tags/v$Version" $null } catch { }
+            if (-not $rel -and $intento -lt 3) { Write-Host "GitHub respondió $cod al crear la Release; lo intento otra vez..." -ForegroundColor Yellow }
+            elseif (-not $rel) { throw }
+          }
+        }
         Write-Host "Release creada: $($rel.html_url)" -ForegroundColor Green
       }
     }
