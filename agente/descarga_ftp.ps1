@@ -36,7 +36,7 @@ param(
   [switch]$Desinstalar
 )
 $ErrorActionPreference = 'Stop'
-$VersionAgente = '1.2.0'
+$VersionAgente = '1.3.0'
 # En PowerShell 5.1 $PSScriptRoot no existe aún al leer los parámetros: la ruta se calcula aquí
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Config) { $Config = Join-Path $Aqui 'ftp_config.json' }

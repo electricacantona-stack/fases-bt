@@ -1,4 +1,4 @@
-﻿AGENTE DE DESCARGA FTP · FASES Y SALIDAS BT · v1.2.0
+﻿AGENTE DE DESCARGA FTP · FASES Y SALIDAS BT · v1.3.0
 ============================================
 Funciona solo con Windows (PowerShell y curl.exe, que ya vienen instalados). No necesita la app de escritorio de Claude.
 
@@ -57,3 +57,18 @@ Revisión con IA (opcional)
 
 En la aplicación Fases y salidas BT
   Navegador: «Elegir carpeta» → C:\FasesBT\datos. Te deja escoger el concentrador y carga sus informes.
+
+SERVICIO LOCAL (botones del agente dentro de la aplicación)
+  Permite que la aplicación web actualice las descargas al momento, abra la carpeta de descargas y cargue
+  los datos de cada centro sin elegir carpetas.
+  1. Doble clic en iniciar_servicio_local.bat. La ventana muestra una CLAVE DE VINCULACIÓN y la copia al
+     portapapeles. Deja la ventana abierta mientras uses la aplicación.
+  2. En la aplicación: 3. Cargar datos → «Agente de descarga de este PC» → pega la clave → Vincular.
+     Si el navegador pregunta si permites acceder a dispositivos de la red local, contesta que sí.
+  3. Para que arranque solo al iniciar sesión:  powershell -ExecutionPolicy Bypass -File .\servicio_local.ps1 -Instalar
+  Seguridad: solo escucha en este PC (http://localhost:8770), solo responde a la aplicación de
+  https://electricacantona-stack.github.io con la clave correcta, y solo puede leer la carpeta de datos,
+  lanzar la descarga y abrir la carpeta en el Explorador. Para otra dirección de la aplicación, añade en
+  ftp_config.json:  "origenes_permitidos": ["https://...", "null"]
+  Si al arrancar dice «Acceso denegado», ejecuta una vez en PowerShell como administrador:
+     netsh http add urlacl url=http://localhost:8770/ user=TU_DOMINIO\TU_USUARIO

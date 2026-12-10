@@ -1,6 +1,6 @@
 # Fases y salidas BT
 
-**Versión actual: v1.11.0** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.2.0
+**Versión actual: v1.12.0** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.3.0
 
 Aplicación web para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, ver el estado de carga de cada fase, proponer cambios para equilibrarlas y asignar los contadores a las salidas de baja tensión.
 
@@ -35,6 +35,10 @@ Aplicación web para identificar en qué fase está cada contador de un centro d
 - **Quitar acceso**: quita a la persona del repositorio de datos. Su token deja de servir para la aplicación.
 
 ## Uso diario
+
+**Con el agente integrado (recomendado):** en el PC del agente, abre `agente/iniciar_servicio_local.bat` y vincula la aplicación con la clave que muestra (3. Cargar datos → *Agente de descarga de este PC*). Desde ahí: *Actualizar descargas ahora*, *Abrir carpeta de descargas* y cargar cualquier centro sin elegir carpetas. Detalles en `agente/LEEME.txt`.
+
+**Sin el agente integrado:**
 
 1. El agente (`agente/descarga_ftp.ps1`, ver `agente/LEEME.txt`) descarga los informes del FTP a una carpeta, un subcarpeta por concentrador. Lo ideal es una carpeta de red compartida o sincronizada (OneDrive/SharePoint) para que todos tengan los mismos archivos.
 2. En la aplicación: **3. Cargar datos** → *Elegir carpeta* → elige el centro.

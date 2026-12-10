@@ -1,0 +1,24 @@
+{
+  "protocolo": "ftp",
+  "servidor": "ftp.ejemplo.es",
+  "puerto": "",
+  "usuario": "usuario_ftp",
+  "carpeta_remota": "/",
+  "carpeta_local": "C:\\FasesBT\\datos",
+  "concentradores": [],
+  "aceptar_certificado": false,
+  "cada_horas": 4,
+  "correo": {
+    "smtp": "",
+    "puerto": 587,
+    "ssl": true,
+    "de": "avisos@tuempresa.es",
+    "para": "tu.correo@tuempresa.es",
+    "usuario": ""
+  },
+  "ia": {
+    "activar": false,
+    "modelo": "claude-sonnet-5-5",
+    "version_api": "2026-10-21"
+  }
+}

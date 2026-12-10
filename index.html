@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.10.0">
+<meta name="version" content="1.12.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -72,7 +72,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><form id="gh-form" autocomplete="off">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.10.0</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.12.0</span></h1>
   <p class="small" style="margin:0">Entra con tu cuenta de GitHub. Necesitas acceso al repositorio de datos <b id="gh-repo"></b> y un token personal.</p>
   <label>Token de GitHub<input type="password" id="gh-token" required placeholder="github_pat_…"></label>
   <label class="row" style="color:var(--ink);font-weight:400"><input type="checkbox" id="gh-keep" style="width:22px;height:22px"> Recordar en este equipo (si no, se olvida al cerrar el navegador)</label>
@@ -89,7 +89,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.10.0</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.12.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -205,6 +205,10 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </div></section>
 <section class="view band" id="v-datos"><div class="wrap">
   <h2>Cargar la carpeta de informes</h2>
+  <div class="box" id="ag-box" style="margin-bottom:16px">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Agente de descarga de este PC</h3><span id="ag-st"></span></div>
+    <div id="ag-body"></div>
+  </div>
   <div class="drop" id="drop">
     <p style="margin:0 0 12px">Elige la carpeta del centro o arrastra aquí los archivos XML/CSV.</p>
     <div class="row" style="justify-content:center">
@@ -377,13 +381,37 @@ dialog{border:1px solid var(--ink);background:var(--bg);color:var(--ink);max-wid
 dialog textarea{width:100%;height:240px;font:13px ui-monospace,monospace;background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
 footer{border-top:1px solid var(--line)}
 </style>
+<style>
+.job{position:fixed;left:16px;bottom:16px;z-index:40;width:min(440px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:var(--bg);border:1px solid var(--ink);border-top:6px solid var(--ink);box-shadow:0 8px 30px rgb(0 0 0/.25);padding:14px 16px;font-size:14px}
+.job.ok{border-top-color:var(--ok)}.job.warn{border-top-color:var(--red)}
+.job h3{font-size:16px;margin:0 28px 8px 0}.job .x{position:absolute;top:8px;right:8px;min-height:32px;padding:0 10px}
+.job .bar{height:8px;background:var(--panel2);border:1px solid var(--line)}.job .bar i{display:block;height:100%;background:var(--ink);transition:width .15s}
+.job.ok .bar i{background:var(--ok)}.job.warn .bar i{background:var(--red)}
+.job ol{list-style:none;margin:10px 0 0;padding:0}.job ol li{display:flex;gap:8px;align-items:center;padding:2px 0;color:var(--mute)}
+.job ol li i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);flex:none}
+.job ol li.run{color:var(--ink);font-weight:600}.job ol li.run i{border-color:var(--ink);border-top-color:transparent;animation:spin .8s linear infinite}
+.job ol li.done{color:var(--ink)}.job ol li.done i{background:var(--ok);border-color:var(--ok)}
+.job ol li span{margin-left:auto;font-weight:400;color:var(--mute)}
+.job ul{margin:10px 0 0;padding-left:18px}.job ul li{margin:4px 0}.job .w{color:var(--red)}.job .ok{color:var(--ok)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.job.min{width:auto;max-width:calc(100vw - 32px);padding:8px 44px 8px 12px;cursor:pointer}.job.min>*:not(h3):not(.x){display:none!important}.job.min h3{margin:0;font-size:14px}
+</style>
+<section id="job" class="job" hidden role="status" aria-live="polite">
+  <button type="button" class="x" id="job-close" aria-label="Cerrar">✕</button>
+  <h3 id="job-t">Procesando…</h3>
+  <div class="bar" id="job-bar"><i></i></div>
+  <div class="small mute" id="job-file" style="margin-top:4px;overflow-wrap:anywhere"></div>
+  <ol id="job-steps"></ol>
+  <div id="job-sum"></div>
+  <div class="acts" id="job-acts" hidden style="margin-top:10px"><button type="button" id="job-chk">Ver qué falta</button><button type="button" id="job-fases">Ver fases</button><button type="button" id="job-close2">Cerrar</button></div>
+</section>
 <dialog id="pw-dlg"><form id="pw-form"><h3>Cambiar contraseña</h3><p class="small" id="pw-forced" hidden>Es tu primer acceso o te han dado una contraseña temporal: elige una nueva para continuar.</p>
 <div style="display:grid;gap:10px;margin-top:10px"><label class="small">Contraseña actual<input type="password" id="pw-old" required autocomplete="current-password" style="width:100%"></label>
 <label class="small">Nueva contraseña (mínimo 10 caracteres)<input type="password" id="pw-new" required minlength="10" autocomplete="new-password" style="width:100%"></label>
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.10.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.12.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1074,7 +1102,7 @@ if (typeof module !== 'undefined') module.exports = { isDataName, sniff, cncFrom
 </script>
 <script>
 {
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.12.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1148,7 +1176,9 @@ async function bytesToText(u8) {
 const fileItem = f => ({ name: f.webkitRelativePath || f.name, text: async () => bytesToText(new Uint8Array(await f.arrayBuffer())) });
 let pendingItems = null;
 function loadFiles(list) { return chooseCnc([...list].map(fileItem)); }
+let reloadCnc = '';
 async function chooseCnc(items, preset) {
+  if (!preset && reloadCnc) { const keep = reloadCnc; reloadCnc = ''; if (items.some(i => cncFromName(i.name) === keep)) { job.start(`Volviendo a leer la carpeta · ${keep}`); preset = keep; } }
   const reg = items.filter(it => /(^|[\/])centros\.json$/i.test(it.name));
   if (!REMOTE) for (const r of reg) { try { mergeCentros(JSON.parse(await r.text())); } catch (e) {} }
   items = items.filter(it => isDataName(it.name) && !reg.includes(it));
@@ -1167,17 +1197,81 @@ function renderCtPick(g, origin) {
   box.hidden = false;
   box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Centros de transformación encontrados (${g.list.length})</h3><input type="text" id="ct-q" placeholder="Buscar concentrador" aria-label="Buscar concentrador" value="${esc(q)}"></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Concentrador</th><th class="n">Archivos</th><th>Informes</th><th>Fechas</th><th></th></tr></thead><tbody>` +
-    g.list.filter(c => !q || c.cnc.includes(q) || (ctOf(c.cnc)?.nombre || '').toUpperCase().includes(q)).map(c => `<tr><td><b>${esc(c.cnc)}</b>${ctOf(c.cnc) ? `<br><span class="small">${esc(ctOf(c.cnc).nombre)}</span>` : '<br><span class="small mute">sin centro asignado</span>'}</td><td class="n">${c.files.length}</td><td class="small">${Object.entries(c.reps).sort().map(([r, n]) => `${esc(r === '?' ? 'otros' : r)}: ${n}`).join(' · ')}</td><td class="small">${fmtDay(c.first)} – ${fmtDay(c.last)}</td><td><button type="button" data-pick="${esc(c.cnc)}" data-origin="${origin}">${origin === 'ftp' ? 'Descargar y cargar' : 'Cargar'}</button></td></tr>`).join('') +
+    g.list.filter(c => !q || c.cnc.includes(q) || (ctOf(c.cnc)?.nombre || '').toUpperCase().includes(q)).map(c => `<tr><td><b>${esc(c.cnc)}</b>${ctOf(c.cnc) ? `<br><span class="small">${esc(ctOf(c.cnc).nombre)}</span>` : '<br><span class="small mute">sin centro asignado</span>'}</td><td class="n">${c.files.length}</td><td class="small">${Object.entries(c.reps).sort().map(([r, n]) => `${esc(r === '?' ? 'otros' : r)}: ${n}`).join(' · ')}</td><td class="small">${fmtDay(c.first)} – ${fmtDay(c.last)}</td><td><button type="button" data-pick="${esc(c.cnc)}" data-origin="${origin}">${origin === 'ftp' ? 'Descargar y cargar' : origin === 'agente' ? 'Cargar desde el agente' : 'Cargar'}</button></td></tr>`).join('') +
     `</tbody></table></div>` + (g.loose.length ? `<p class="small mute">${g.loose.length} archivos sin número de concentrador al comienzo del nombre (${esc(g.loose.slice(0, 3).join(', '))}${g.loose.length > 3 ? '…' : ''}). Se cargan junto con el centro que elijas: úsalo para la tabla de contadores si no lleva el número delante.</p>` : '');
   box._g = g;
   noteKnown(g);
   $('#ct-q').oninput = () => { renderCtPick(g, origin); const i = $('#ct-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
 }
+
+// ---- Panel de proceso: estado mientras se cargan archivos y resumen al terminar ----
+const JOB_STEPS = [['leer', 'Leer los archivos'], ['ident', 'Identificar informes y concentrador'], ['calc', 'Calcular fases y carga'], ['estado', 'Actualizar qué datos faltan']];
+const job = {
+  t0: 0, before: null, active: false, carry: [],
+  snap() {
+    if (!cfg.cnc || !parsed.length) return null;
+    const ss = supStats(), it = dataStatus();
+    let withV = 0; for (const id of knownMeters()) { const o = ds && ds.meters.get(id); let n = 0; if (o) for (const b of o.s.values()) if (!isNaN(b.v[0]) || !isNaN(b.v[1]) || !isNaN(b.v[2])) n++; if (n >= 48) withV++; }
+    return { cnc: cfg.cnc, files: parsed.length, supV: ss.v, supI: ss.i, days: ss.days, withV, known: knownMeters().length, miss: it.filter(x => x.st === 'no' || x.st === 'par').map(x => x.label) };
+  },
+  start(title, steps) {
+    this.t0 = performance.now(); this.active = true; this.before = this.snap();
+    const p = $('#job'); p.hidden = false; p.className = 'job run';
+    $('#job-t').textContent = title; $('#job-sum').innerHTML = ''; $('#job-acts').hidden = true;
+    $('#job-steps').innerHTML = (steps || JOB_STEPS).map(([k, t]) => `<li data-k="${k}"><i></i>${t}<span></span></li>`).join('');
+    this.bar(0, 1, '');
+  },
+  step(k, st, note) { const li = $(`#job-steps li[data-k="${k}"]`); if (!li) return; li.className = st; if (note !== undefined) li.querySelector('span').textContent = note; },
+  bar(i, n, file) { if (!this.active) return; $('#job-bar i').style.width = (n ? i / n * 100 : 0).toFixed(1) + '%'; $('#job-file').textContent = file ? (n ? `${i} de ${n} · ${file}` : file) : ''; },
+  tick: () => new Promise(r => setTimeout(r, 16)),
+  finish(info) {
+    if (!this.active) return; this.active = false;
+    const after = this.snap(), b = this.before, secs = ((performance.now() - this.t0) / 1000).toFixed(1).replace('.', ',');
+    const reps = {}; for (const p of info.parsed || []) { const r = p.report || '?'; reps[r] = (reps[r] || 0) + 1; }
+    const errs = (info.parsed || []).filter(p => p.errors && p.errors.length);
+    const empty = (info.parsed || []).filter(p => !p.errors?.length && !p.rows.length && !Object.keys(p.topo || {}).length && !Object.keys(p.meterAttrs || {}).length && !/^S1[12]/.test(p.report));
+    const li = this.carry.splice(0);
+    li.push(`<b>${info.n || 0} ${(info.n || 0) === 1 ? 'archivo leído' : 'archivos leídos'}</b>${Object.keys(reps).length ? ' · ' + Object.entries(reps).sort().map(([r, n]) => `${esc(r === '?' ? 'otros' : r)}: ${n}`).join(' · ') : ''}`);
+    if (info.rejected) li.push(`<span class="w">${info.rejected} archivos rechazados por ser de otro concentrador</span>`);
+    if (info.zips) li.push(`<span class="w">${info.zips} .zip sin abrir (descomprímelos o usa la aplicación de escritorio)</span>`);
+    if (errs.length) li.push(`<span class="w">${errs.length} con error: ${errs.slice(0, 4).map(p => esc(baseName(p.file)) + ' (' + esc(p.errors[0]) + ')').join('; ')}</span>`);
+    if (empty.length) li.push(`<span class="w">${empty.length} sin lecturas utilizables: ${empty.slice(0, 4).map(p => esc(baseName(p.file))).join(', ')}${empty.length > 4 ? '…' : ''}</span>`);
+    let ok = !errs.length && (info.n || 0) > 0;
+    if (after) {
+      const same = b && b.cnc === after.cnc;
+      const ch = (lbl, x, y, unit) => same && x !== y ? `${lbl}: ${x} → <b>${y}</b>${unit || ''}` : `${lbl}: <b>${y}</b>${unit || ''}`;
+      li.push(ch('Lecturas de tensión del supervisor', same ? b.supV : 0, after.supV) + ` (${after.days} días)`);
+      li.push(ch('Lecturas de corriente del supervisor', same ? b.supI : 0, after.supI));
+      li.push(ch('Contadores con tensión suficiente', same ? b.withV : 0, after.withV) + ` de ${after.known}`);
+      li.push(after.miss.length ? ch('Datos que faltan', same ? b.miss.length : '—', after.miss.length) + ': ' + after.miss.map(esc).join(' · ') : '<b class="ok">Ya tienes todos los datos necesarios.</b>');
+      if (same && !(info.n || 0) && info.rejected) { ok = false; li.push('<span class="w">No se ha añadido nada: todos los archivos eran de otro concentrador. Elige los de ' + esc(cncLabel()) + ' (su nombre empieza por ' + esc(cfg.cnc) + ').</span>'); }
+      else if (same && b.supV === after.supV && b.withV === after.withV && b.supI === after.supI && b.miss.length === after.miss.length) {
+        ok = false;
+        const sup = cfg.sup, hasSup = (info.parsed || []).some(p => p.rows.some(r => r.meter === sup));
+        li.push(`<span class="w">No ha cambiado nada. ${(info.parsed || []).some(p => p.report === 'S14') && !hasSup ? `Los S14 añadidos no incluyen al supervisor ${esc(sup)}.` : 'Los archivos no traen los datos que faltan (comprueba que son S14 de este concentrador y con lecturas de tensión).'}</span>`);
+      }
+    }
+    $('#job').className = 'job ' + (ok ? 'ok' : 'warn');
+    $('#job-t').textContent = (ok ? 'Terminado' : 'Terminado con avisos') + ` en ${secs} s` + (cfg.cnc ? ' · ' + cncLabel() : '');
+    $('#job-sum').innerHTML = '<ul>' + li.map(x => `<li>${x}</li>`).join('') + '</ul>';
+    $('#job-file').textContent = ''; $('#job-bar i').style.width = '100%';
+    $('#job-acts').hidden = false;
+  },
+  fail(msg) { this.active = false; $('#job').className = 'job warn'; $('#job-t').textContent = 'No se ha podido terminar'; $('#job-sum').innerHTML = `<p>${esc(msg)}</p>`; $('#job-acts').hidden = false; }
+};
+$('#job-close').onclick = $('#job-close2').onclick = e => { e.stopPropagation(); $('#job').hidden = true; };
+// Terminado: un clic fuera lo minimiza para no tapar la página; un clic en él lo vuelve a abrir
+document.addEventListener('pointerdown', e => { const p = $('#job'); if (!p.hidden && !job.active && !p.contains(e.target)) p.classList.add('min'); }, true);
+$('#job').addEventListener('click', e => { const p = $('#job'); if (p.classList.contains('min')) { p.classList.remove('min'); e.stopPropagation(); } });
+$('#job-chk').onclick = () => { location.hash = 'datos'; setTimeout(() => $('#chk').scrollIntoView({ block: 'start' }), 50); };
+$('#job-fases').onclick = () => { location.hash = 'fases'; };
+
 async function parseItems(items, label) {
   const out = []; let cfgFile = null, n = 0;
   for (const f of items) {
     if (/\.zip$/i.test(f.name)) continue;
     n++; $('#prog').textContent = `${label} ${n} de ${items.length}: ${baseName(f.name)}`;
+    job.bar(n, items.length, baseName(f.name)); if (n % 5 === 0) await job.tick();
     let text;
     try { text = await f.text(); } catch (e) { out.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); continue; }
     if (/\.json$/i.test(f.name) || /^\s*\{/.test(text)) { try { cfgFile = JSON.parse(text); } catch (e) {} continue; }
@@ -1192,25 +1286,36 @@ async function loadItems(items, cnc) {
   items = items.filter(i => names.has(i.name));
   sampleTruth = null;
   const zips = items.filter(i => /\.zip$/i.test(i.name));
+  if (!job.active) job.start(`Leyendo la carpeta${cnc ? ' · ' + cnc : ''}`);
+  job.step('leer', 'run');
   const r = await parseItems(items, 'Leyendo');
+  job.step('leer', 'done', `${r.n} ${r.n === 1 ? 'archivo' : 'archivos'}`); job.step('ident', 'done'); job.step('calc', 'run'); await job.tick();
   parsed = r.out;
   $('#prog').textContent = `${r.n} archivos leídos${cnc ? ' del concentrador ' + cnc : ''}${days ? ` (últimos ${days} días)` : ''}.` + (zips.length ? ` ${zips.length} .zip sin abrir: en el navegador no se pueden descomprimir; descomprímelos en la carpeta o usa la aplicación de escritorio.` : '');
   $('#ct-pick').hidden = true;
-  afterLoad(r.cfgFile, cnc);
+  try { afterLoad(r.cfgFile, cnc); } catch (e) { job.fail(e.message); throw e; }
+  job.step('calc', 'done'); job.step('estado', 'done'); job.step('carga', 'done', `${r.n} ${r.n === 1 ? 'archivo' : 'archivos'}`);
+  job.finish({ n: r.n, parsed: r.out, zips: zips.length });
 }
 // Añade archivos al centro ya cargado sin perder lo que hay (desde los avisos de datos que faltan)
 async function addFiles(list) {
   let items = [...list].map(fileItem).filter(it => isDataName(it.name));
   if (!items.length) { flash('No hay archivos XML, CSV, TXT o GZ en la selección.', true); return; }
+  job.start(`Añadiendo ${items.length} archivos${cfg.cnc ? ' a ' + cncLabel() : ''}`);
+  job.step('leer', 'run');
   const cur = String(cfg.cnc || '').toUpperCase();
   const otros = cur ? items.filter(it => cncFromName(it.name) && cncFromName(it.name) !== cur) : [];
   if (cur) items = items.filter(it => !otros.includes(it));
   const r = await parseItems(items, 'Añadiendo');
+  job.step('leer', 'done', `${r.n} ${r.n === 1 ? 'archivo' : 'archivos'}`); job.step('ident', 'run'); await job.tick();
   const ajenos = cur ? r.out.filter(p => p.cncs.size && !p.cncs.has(cur)) : [];
   const buenos = r.out.filter(p => !ajenos.includes(p));
   const nombres = new Set(buenos.map(p => p.file));
   parsed = parsed.filter(p => !nombres.has(p.file)).concat(buenos);
-  afterLoad(r.cfgFile, cur || undefined);
+  job.step('ident', 'done', (otros.length + ajenos.length) ? `${otros.length + ajenos.length} rechazados` : ''); job.step('calc', 'run'); await job.tick();
+  try { afterLoad(r.cfgFile, cur || undefined); } catch (e) { job.fail(e.message); throw e; }
+  job.step('calc', 'done'); job.step('estado', 'done');
+  job.finish({ n: r.n, parsed: buenos, rejected: otros.length + ajenos.length });
   const aviso = (otros.length + ajenos.length) ? ` ${otros.length + ajenos.length} archivos eran de otro concentrador y no se han añadido.` : '';
   flash(`${buenos.length} archivos añadidos${cur ? ' a ' + cncLabel() : ''}.${aviso}`, !buenos.length);
 }
@@ -1246,6 +1351,7 @@ function afterLoad(cfgFile, cncHint) {
   $('#s-sup').textContent = cfg.sup || '—';
   if (ds.meters.size && (cfg.sup && ds.meters.has(cfg.sup) || cfgFile)) run();
   else { res = null; renderTopo(); renderCarga(); renderChecklist(); lockRO(); }
+  renderAgent();
 }
 function rebuild() {
   cfg.bucket = +$('#o-bucket').value || 15;
@@ -1458,21 +1564,22 @@ function dataStatus() {
 }
 
 // Botones de carga de cada aviso: [texto, acción]
+const agUp = () => AG.ok ? [['Descargar ahora del FTP', 'agent-update']] : [];
 const ACTS = {
-  carpeta: () => [['Elegir carpeta de datos', 'pick-dir'], ['Elegir archivos', 'pick-files'], ...(desk ? [['Cargar de la carpeta local', 'local-dir']] : [])],
+  carpeta: () => [...(AG.ok ? [['Elegir centro del agente', 'agent-list']] : []), ['Elegir carpeta de datos', 'pick-dir'], ['Elegir archivos', 'pick-files'], ...(desk ? [['Cargar de la carpeta local', 'local-dir']] : [])],
   centro: () => RO ? [] : [[ctOf(cfg.cnc) ? 'Editar el centro' : 'Crear el centro de este concentrador', 'ct-edit']],
   sup: () => [['Elegir supervisor', 'sup-pick'], ...(RO ? [] : [['Asignarlo en el centro', 'ct-edit']]), ['Añadir tabla de contadores', 'add-files']],
-  s14sup: () => [['Añadir archivos S14', 'add-files'], ['Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
-  isup: () => [['Añadir archivos S14', 'add-files'], ['Volver a leer la carpeta', 'pick-dir']],
-  s14cnt: () => [['Añadir archivos S14 o S26', 'add-files'], ['Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
-  corr: () => [['Añadir archivos S14 o S02', 'add-files'], ['Volver a leer la carpeta', 'pick-dir']],
+  s14sup: () => [...agUp(), ['Añadir archivos S14', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
+  isup: () => [...agUp(), ['Añadir archivos S14', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir']],
+  s14cnt: () => [...agUp(), ['Añadir archivos S14 o S26', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
+  corr: () => [...agUp(), ['Añadir archivos S14 o S02', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir']],
   kva: () => RO ? [] : [['Indicar los kVA en el centro', 'ct-edit']],
   tabla: () => [['Añadir tabla de contadores', 'add-files']],
-  s11: () => [['Añadir el S11', 'add-files']],
+  s11: () => [...agUp(), ['Añadir el S11', 'add-files']],
   salidas: () => RO ? [['Ver salidas', 'go-salidas']] : [['Ir a Salidas BT', 'go-salidas'], ...(topo && topo.mapped ? [['Crear salidas desde la topología', 'sal-topo']] : [])]
 };
 const ACTIONS = {
-  'pick-dir': () => $('#f-dir').click(),
+  'pick-dir': () => { if (AG.ok && cfg.cnc && (AG.info.concentradores || []).some(c => c.cnc === cfg.cnc)) return loadFromAgent(cfg.cnc); reloadCnc = cfg.cnc || ''; $('#f-dir').click(); },
   'pick-files': () => $('#f-files').click(),
   'add-files': () => { if (!cfg.cnc) { $('#f-files').click(); return; } $('#f-add').click(); },
   'local-dir': () => { location.hash = 'datos'; $('#ftp-box').open = true; localDirList(); },
@@ -1482,6 +1589,122 @@ const ACTIONS = {
   'sal-topo': () => { location.hash = 'salidas'; salidasFromTopo(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (!b) return; const f = ACTIONS[b.dataset.act]; if (f) f(); });
+
+// ---- Agente de descarga de este PC (servicio local en http://localhost:8770) ----
+const AG = Object.assign({ url: 'http://localhost:8770', clave: '', ok: false, info: null, err: '' }, (() => { try { return JSON.parse(localStorage.getItem('fasesBT.agente')) || {}; } catch (e) { return {}; } })());
+AG.ok = false; AG.info = null;
+const agSave = () => { try { localStorage.setItem('fasesBT.agente', JSON.stringify({ url: AG.url, clave: AG.clave })); } catch (e) {} };
+async function ag(path, method, ms) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 8000);
+  try {
+    const r = await fetch(AG.url + path, { method: method || 'GET', headers: { 'X-Clave-Agente': AG.clave }, signal: ctl.signal, cache: 'no-store' });
+    if (r.status === 401) throw new Error('La clave de vinculación no es correcta. Cópiala otra vez de la ventana del servicio.');
+    if (r.status === 403) throw new Error('El servicio no admite peticiones desde esta dirección de la aplicación.');
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Error ' + r.status); }
+    return r;
+  } catch (e) { if (e.name === 'AbortError') throw new Error('El servicio no responde.'); if (e instanceof TypeError) throw new Error('No hay conexión con el servicio local. ¿Está abierto iniciar_servicio_local.bat en este PC?'); throw e; }
+  finally { clearTimeout(t); }
+}
+async function agCheck(quiet) {
+  if (!AG.clave) { AG.ok = false; renderAgent(); return false; }
+  try { AG.info = await (await ag('/api/info', 'GET', 4000)).json(); AG.ok = true; AG.err = ''; }
+  catch (e) { AG.ok = false; AG.err = e.message; }
+  renderAgent(); if (!quiet) renderChecklist();
+  return AG.ok;
+}
+const fmtIso = s => { if (!s) return '—'; const d = String(s).replace('T', ' '); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 16)}`; };
+function renderAgent() {
+  const box = $('#ag-box'); if (!box) return;
+  const st = $('#ag-st');
+  if (!AG.clave) {
+    st.innerHTML = '<span class="st opt">Sin vincular</span>';
+    $('#ag-body').innerHTML = `<p class="small" style="margin:6px 0">En el PC donde está el agente, abre <code>agente\\iniciar_servicio_local.bat</code>. La ventana muestra una <b>clave de vinculación</b> y la copia al portapapeles: pégala aquí.</p>
+      <div class="row"><input type="password" id="ag-key" placeholder="Clave de vinculación" autocomplete="off" style="flex:1 1 260px"><button type="button" class="pri" id="ag-link">Vincular</button></div>`;
+    $('#ag-link').onclick = () => { const k = $('#ag-key').value.trim(); if (!k) return; AG.clave = k; agSave(); agCheck(); };
+    return;
+  }
+  if (!AG.ok) {
+    st.innerHTML = '<span class="st no">Sin conexión</span>';
+    $('#ag-body').innerHTML = `<p class="small" style="margin:6px 0">${esc(AG.err || 'No se ha comprobado todavía.')}</p><p class="small mute" style="margin:0 0 8px">Abre <code>agente\\iniciar_servicio_local.bat</code> en este PC (o instálalo para que arranque solo) y pulsa «Reintentar». Si el navegador pregunta si permites acceder a dispositivos de tu red local, contesta que sí.</p>
+      <div class="acts"><button type="button" class="pri" id="ag-retry">Reintentar</button><button type="button" id="ag-unlink">Desvincular</button></div>`;
+    $('#ag-retry').onclick = () => agCheck(); $('#ag-unlink').onclick = agUnlink;
+    return;
+  }
+  const i = AG.info, e = i.estado || {}, run = i.tarea && i.tarea.estado === 'en_curso';
+  st.innerHTML = `<span class="st ok">Conectado</span> <span class="small mute">${esc(i.equipo || '')} · servicio v${esc(i.version_servicio)} · agente v${esc(i.version_agente || '?')}</span>`;
+  const cnc = cfg.cnc && (i.concentradores || []).some(c => c.cnc === cfg.cnc) ? cfg.cnc : '';
+  $('#ag-body').innerHTML = `<p class="small" style="margin:6px 0">Carpeta de descargas: <code>${esc(i.carpeta)}</code> · ${(i.concentradores || []).length} concentradores<br>
+    Última descarga: <b>${fmtIso(e.ultima_ejecucion)}</b> · ${esc(e.resultado || '—')}${e.nuevos !== undefined ? ` · ${e.nuevos} archivos nuevos` : ''}${e.errores && e.errores.length ? ` · <span class="warn-t">${e.errores.length} errores</span>` : ''}${run ? ' · <b>descarga en curso…</b>' : ''}</p>
+    <div class="acts"><button type="button" class="pri" data-act="agent-update" ${run ? 'disabled' : ''}>Actualizar descargas ahora</button><button type="button" data-act="agent-open">Abrir carpeta de descargas</button>${cnc ? `<button type="button" data-act="agent-open-ct">Abrir carpeta de ${esc(cncLabel())}</button><button type="button" data-act="agent-load">Volver a cargar ${esc(cncLabel())}</button>` : ''}<button type="button" data-act="agent-list">Elegir centro del agente</button><button type="button" id="ag-unlink">Desvincular</button></div>`;
+  $('#ag-unlink').onclick = agUnlink;
+}
+function agUnlink() { AG.clave = ''; AG.ok = false; AG.info = null; agSave(); renderAgent(); renderChecklist(); }
+async function agentList() {
+  if (!(await agCheck(true))) { location.hash = 'datos'; return; }
+  location.hash = 'datos';
+  const list = await Promise.all((AG.info.concentradores || []).map(async c => {
+    try { const j = await (await ag('/api/archivos?cnc=' + encodeURIComponent(c.cnc))).json(); const g = groupByCnc(j.archivos.map(f => c.cnc + '_' + baseName(f.nombre).replace(new RegExp('^' + c.cnc + '_?', 'i'), ''))); return Object.assign(g.list[0] || { first: '', last: '', reps: {} }, { cnc: c.cnc, files: j.archivos.map(f => f.nombre) }); }
+    catch (e) { return { cnc: c.cnc, files: [], first: '', last: '', reps: {} }; }
+  }));
+  renderCtPick({ list: list.sort((x, y) => x.cnc.localeCompare(y.cnc)), loose: [] }, 'agente');
+  $('#ct-pick').scrollIntoView({ block: 'start' });
+}
+async function loadFromAgent(cnc) {
+  if (!job.active) job.start(`Cargando ${cnc} desde el agente`);
+  try {
+    const j = await (await ag('/api/archivos?cnc=' + encodeURIComponent(cnc))).json();
+    const mk = (f, pre) => ({ name: pre + f.nombre, text: async () => bytesToText(new Uint8Array(await (await ag(`/api/archivo?cnc=${encodeURIComponent(pre ? '_comunes' : cnc)}&nombre=${encodeURIComponent(f.nombre)}`, 'GET', 60000)).arrayBuffer())) });
+    const items = j.archivos.map(f => mk(f, '')).concat((j.comunes || []).map(f => mk(f, '_comunes/')));
+    // los archivos sin el número delante (tablas, etc.) se tratan como del centro
+    items.forEach(it => { if (!cncFromName(it.name)) it.name = it.name.replace(/(^|\/)([^/]+)$/, `$1${cnc}__$2`); });
+    await chooseCnc(items, cnc);
+  } catch (e) { job.fail(e.message); }
+}
+async function agentUpdate() {
+  if (!(await agCheck(true))) { location.hash = 'datos'; return; }
+  job.start('Actualizando las descargas del FTP', [['ftp', 'Descargar lo nuevo del FTP'], ['rev', 'Revisar el resultado'], ['carga', 'Cargar los datos nuevos del centro']]);
+  job.step('ftp', 'run');
+  try {
+    const r = await (await ag('/api/descargar', 'POST')).json();
+    if (!r.iniciada) job.bar(0, 0, 'Ya había una descarga en curso: espero a que termine.');
+    let t, total = 0;
+    for (;;) {
+      await new Promise(res => setTimeout(res, 1000));
+      t = await (await ag('/api/tarea')).json();
+      const ls = t.lineas || [];
+      const m = ls.map(l => /nuevos por descargar: (\d+)/.exec(l)).filter(Boolean).pop(); if (m) total = +m[1];
+      const okN = ls.filter(l => /\sOK\s/.test(l)).length, last = ls.length ? ls[ls.length - 1].replace(/^\S+ \S+\s+/, '') : 'Conectando con el FTP…';
+      job.bar(okN, total, last);
+      job.step('ftp', 'run', total ? `${okN} de ${total}` : '');
+      if (t.estado !== 'en_curso') break;
+    }
+    const ls = t.lineas || [];
+    const okN = ls.filter(l => /\sOK\s/.test(l)).length, errL = ls.filter(l => /ERROR|FALLO/.test(l));
+    job.step('ftp', t.estado === 'terminada' ? 'done' : 'run', `${okN} nuevos`);
+    job.step('rev', 'run'); await agCheck(true);
+    const e = AG.info.estado || {}, mine = cfg.cnc && e.concentradores ? e.concentradores[cfg.cnc] : null;
+    job.carry = [`<b>Descarga del FTP: ${okN} archivos nuevos</b>${mine ? ` · de ${esc(cncLabel())}: ${mine.nuevos_ahora || 0}` : ''} · resultado: ${esc(e.resultado || t.estado)}`];
+    if (errL.length) job.carry.push(`<span class="w">${errL.length} errores en la descarga: ${errL.slice(-3).map(l => esc(l.replace(/^\S+ \S+\s+/, ''))).join('; ')}</span>`);
+    if (t.estado === 'error') job.carry.push('<span class="w">El agente terminó con error: revisa <code>_estado\\descargas.log</code> con «Abrir carpeta de descargas».</span>');
+    job.step('rev', 'done');
+    renderAgent();
+    if (cfg.cnc && (AG.info.concentradores || []).some(c => c.cnc === cfg.cnc)) {
+      job.step('carga', 'run'); job.active = false; // la carga sigue en el mismo panel
+      job.active = true; await loadFromAgent(cfg.cnc);
+    } else {
+      job.step('carga', 'done', 'no hay centro cargado');
+      job.finish({ n: 0, parsed: [] });
+    }
+  } catch (e) { job.fail(e.message); }
+}
+Object.assign(ACTIONS, {
+  'agent-update': agentUpdate,
+  'agent-open': () => ag('/api/abrir', 'POST').catch(e => flash(e.message, true)),
+  'agent-open-ct': () => ag('/api/abrir?cnc=' + encodeURIComponent(cfg.cnc), 'POST').catch(e => flash(e.message, true)),
+  'agent-load': () => loadFromAgent(cfg.cnc),
+  'agent-list': agentList
+});
+
 const actBtns = (acts, small) => acts.length ? `<div class="acts" style="margin-top:8px">${acts.map(([t, k], i) => `<button type="button" data-act="${k}" class="${i === 0 && !small ? 'pri' : ''}">${esc(t)}</button>`).join('')}</div>` : '';
 const ST_TXT = { ok: 'Listo', par: 'Incompleto', no: 'Falta', opt: 'Opcional' };
 function renderChecklist() {
@@ -1585,7 +1808,7 @@ function lockRO() {
   document.querySelectorAll('select[data-ov], select[data-sal], select[data-merge], input[data-name], #s-num, #o-sup').forEach(x => x.disabled = true);
   document.querySelectorAll('.card[draggable]').forEach(x => x.draggable = false);
 }
-function renderAll() { renderHeader(); renderFases(); renderEquil(); renderSalidas(); renderTopo(); renderCarga(); renderChecklist(); }
+function renderAll() { renderAgent(); renderHeader(); renderFases(); renderEquil(); renderSalidas(); renderTopo(); renderCarga(); renderChecklist(); }
 
 function bars(L, unit, ref) {
   const mx = Math.max(...L, ...(ref || [0]), 1e-9);
@@ -1804,6 +2027,7 @@ async function listDeep(dir, depth) {
   return out;
 }
 async function loadLocalCnc(dir, cnc, nNew, extraDir) {
+  job.start(`Leyendo la carpeta local · ${cnc}`);
   let paths = await listDeep(dir, 0);
   const extra = extraDir && await desk.fs.exists(extraDir) ? await listDeep(extraDir, 0) : [];
   for (const p of paths) { // .zip sin extensión: se abre con tar en una subcarpeta
@@ -1887,6 +2111,7 @@ $('#b-csv').onclick = () => {
 
 // ---- Eventos ----
 $('#f-dir').onchange = e => { loadFiles(e.target.files); e.target.value = ''; };
+$('#f-dir').addEventListener('cancel', () => { reloadCnc = ''; });
 $('#f-files').onchange = e => { loadFiles(e.target.files); e.target.value = ''; };
 $('#f-add').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 document.querySelectorAll('.app-version').forEach(x => x.textContent = 'v' + APP_VERSION);
@@ -1928,6 +2153,7 @@ $('#b-sal').onclick = () => {
 $('#ct-pick').addEventListener('click', e => {
   const b = e.target.closest('button[data-pick]'); if (!b) return;
   if (b.dataset.origin === 'ftp') ftpDownload(b.dataset.pick);
+  else if (b.dataset.origin === 'agente') loadFromAgent(b.dataset.pick);
   else if (b.dataset.origin === 'localdir') (async () => { const root = await localRoot(ftpCfg()); await loadLocalCnc(`${root}/${b.dataset.pick}`, b.dataset.pick, 0, `${root}/_comunes`); })().catch(ftpErr);
   else if (pendingItems) chooseCnc(pendingItems, b.dataset.pick);
 });
@@ -2182,6 +2408,7 @@ $('#usr-out').addEventListener('change', async e => {
 
 renderCentros();
 renderChecklist();
+agCheck(true).then(() => renderChecklist());
 srvInit();
 ghInit();
 route();

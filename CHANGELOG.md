@@ -5,6 +5,12 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.12.0 — 2026-12-10
+- Agente de descarga integrado: recuadro «Agente de descarga de este PC» en «3. Cargar datos» con «Actualizar descargas ahora», «Abrir carpeta de descargas», «Abrir carpeta del centro», «Volver a cargar» y «Elegir centro del agente».
+- La descarga se sigue en el panel de proceso (archivos nuevos, errores) y al terminar se cargan solos los datos nuevos del centro abierto.
+- Los avisos de datos que faltan incluyen «Descargar ahora del FTP» y «Volver a cargar desde el agente».
+- Requiere el servicio local del agente (agente/iniciar_servicio_local.bat) y vincularlo una vez con su clave.
+
 ### v1.11.0 — 2026-12-10
 - Panel de proceso al cargar, añadir archivos o volver a leer la carpeta: barra de progreso con el archivo en curso, etapas (leer, identificar, calcular, actualizar) y resumen final.
 - El resumen indica archivos leídos por tipo, rechazados por ser de otro concentrador, con error o sin lecturas, y qué ha cambiado (lecturas del supervisor, contadores con tensión y datos que faltan, antes → después). Si no cambia nada, explica por qué.
@@ -52,6 +58,9 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 - Primera versión: fase por correlación de tensiones con el supervisor (V), equilibrado y salidas de BT.
 
 ## Agente de descarga (agente/descarga_ftp.ps1)
+
+### v1.3.0 — 2026-12-10
+- Servicio local (`servicio_local.ps1`, `iniciar_servicio_local.bat`) para que la aplicación lance descargas, abra la carpeta y lea los datos. Solo localhost, origen permitido y clave de vinculación.
 
 ### v1.2.0 — 2026-12-10
 - Corregido el arranque en PowerShell 5.1 (ruta de la configuración).

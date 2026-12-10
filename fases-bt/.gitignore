@@ -1,0 +1,5 @@
+# Nunca subas contraseñas ni datos de contadores a este repositorio público
+agente/clave*.dat
+agente/ftp_config.local.json
+*.log
+datos/
