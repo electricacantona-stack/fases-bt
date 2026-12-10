@@ -5,6 +5,9 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.17.1 — 2026-12-10
+- Lee los S14 de Circutor versión 3.1.c, con tensiones y corrientes como `V1 V2 V3` e `I1 I2 I3` (antes solo `L1v`/`L1i`): el supervisor de BORRAXEIROS salía con 0 lecturas. También acepta `VL1`/`IL1` y `U1`. `Simp` se usa como potencia si no viene `Pimp`.
+
 ### v1.17.0 — 2026-12-10
 - Los datos de cada centro se guardan solos al cargarlos o al añadir archivos: un paquete comprimido con los informes leídos.
   - En este navegador (IndexedDB): al recargar la página se abre solo el último centro, y los demás se abren desde el selector sin volver a elegir carpetas.
