@@ -1,6 +1,6 @@
 # Fases y salidas BT
 
-**Versión actual: v1.12.0** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.3.0
+**Versión actual: v1.12.1** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.3.0
 
 Aplicación web para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, ver el estado de carga de cada fase, proponer cambios para equilibrarlas y asignar los contadores a las salidas de baja tensión.
 

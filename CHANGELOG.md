@@ -5,6 +5,10 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.12.1 — 2026-12-10
+- Si la descarga del FTP falla, el paso se marca en rojo («falló») en lugar de quedarse girando, y no se muestra «0 archivos leídos».
+- Singular correcto en el número de errores.
+
 ### v1.12.0 — 2026-12-10
 - Agente de descarga integrado: recuadro «Agente de descarga de este PC» en «3. Cargar datos» con «Actualizar descargas ahora», «Abrir carpeta de descargas», «Abrir carpeta del centro», «Volver a cargar» y «Elegir centro del agente».
 - La descarga se sigue en el panel de proceso (archivos nuevos, errores) y al terminar se cargan solos los datos nuevos del centro abierto.
