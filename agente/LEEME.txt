@@ -33,6 +33,8 @@ Puesta en marcha (una vez)
        carpeta_local    dónde guardar
        concentradores   vacío = todos; o una lista, p. ej. ["CIR4621449037"]
        cada_horas       cada cuántas horas
+       subcarpetas_remotas  (opcional) carpetas del FTP que también se descargan, p. ej. ["OK"].
+                        Sin esto, las carpetas del FTP (como OK y KO) se saltan y se avisa en el registro.
        correo           servidor SMTP para los avisos (déjalo con "smtp": "" si no quieres correo)
        ia.activar       true para la revisión con IA
   3. Guarda las contraseñas:
@@ -42,6 +44,10 @@ Puesta en marcha (una vez)
   4. Pruebas:
        ... -Probar         lista el FTP agrupado por concentrador, sin descargar
        ... -ProbarAviso    muestra una notificación y envía un correo de prueba
+       ... -Diagnostico    revisa TODA la configuración del FTP y dice qué está mal y cómo arreglarlo
+                           (también desde la aplicación: «Revisar configuración del FTP»)
+  IMPORTANTE: ten UNA sola copia del agente. ftp_config.json y clave.dat van en la misma carpeta que
+  servicio_local.ps1; el servicio y la descarga usan los de esa carpeta, no los de otra copia.
   5. Primera descarga:   powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1
   6. Automático:         powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1 -Instalar
      Para quitarlo:      ... -Desinstalar

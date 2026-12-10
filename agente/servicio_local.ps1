@@ -1,5 +1,5 @@
 ﻿<#
-  Servicio local del agente · Fases y salidas BT · v1.0.0
+  Servicio local del agente · Fases y salidas BT · v1.1.0
 
   Deja que la aplicación web (GitHub Pages) use el agente de descarga de ESTE PC:
     - actualizar las descargas del FTP al momento,
@@ -20,7 +20,7 @@ param(
   [switch]$Desinstalar
 )
 $ErrorActionPreference = 'Stop'
-$VersionServicio = '1.0.0'
+$VersionServicio = '1.1.0'
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Config = Join-Path $Aqui 'ftp_config.json'
 $Script = Join-Path $Aqui 'descarga_ftp.ps1'
@@ -56,7 +56,7 @@ if (-not (Test-Path $ClaveFile)) {
 $Clave = (Get-Content $ClaveFile -Raw).Trim()
 
 # ---------- Tarea de descarga en segundo plano ----------
-$job = @{ proc = $null; inicio = $null; fin = $null; offset = 0; codigo = $null }
+$job = @{ proc = $null; inicio = $null; fin = $null; offset = 0; codigo = $null; tipo = '' }
 $logFile = Join-Path $Root '_estado\descargas.log'
 function Estado-Tarea {
   $lineas = @()
@@ -73,15 +73,23 @@ function Estado-Tarea {
     if ($job.proc.HasExited) { if (-not $job.fin) { $job.fin = Get-Date; $job.codigo = $job.proc.ExitCode }; $st = $(if ($job.codigo -eq 0) { 'terminada' } else { 'error' }) }
     else { $st = 'en_curso' }
   }
-  return @{ estado = $st; inicio = $(if ($job.inicio) { $job.inicio.ToString('s') } else { '' }); fin = $(if ($job.fin) { $job.fin.ToString('s') } else { '' }); codigo = $job.codigo; lineas = $lineas }
+  return @{ estado = $st; tipo = $job.tipo; inicio = $(if ($job.inicio) { $job.inicio.ToString('s') } else { '' }); fin = $(if ($job.fin) { $job.fin.ToString('s') } else { '' }); codigo = $job.codigo; lineas = $lineas }
 }
-function Iniciar-Descarga {
+function Iniciar-Descarga([string]$extra = '') {
   if ($job.proc -and -not $job.proc.HasExited) { return $false }
   New-Item -ItemType Directory -Force -Path (Join-Path $Root '_estado') | Out-Null
   $job.offset = $(if (Test-Path $logFile) { (Get-Item $logFile).Length } else { 0 })
-  $job.inicio = Get-Date; $job.fin = $null; $job.codigo = $null
-  $job.proc = Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`"" -WorkingDirectory $Aqui -WindowStyle Hidden -PassThru
+  $job.inicio = Get-Date; $job.fin = $null; $job.codigo = $null; $job.tipo = $(if ($extra) { 'diagnostico' } else { 'descarga' })
+  $job.proc = Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" $extra" -WorkingDirectory $Aqui -WindowStyle Hidden -PassThru
   return $true
+}
+function Resumen-Ftp {
+  # Datos de acceso al FTP de ftp_config.json, para revisarlos en la aplicación. Nunca la contraseña.
+  try { $f = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return @{ error = "No se puede leer ftp_config.json: $($_.Exception.Message)" } }
+  $clave = Join-Path $Aqui 'clave.dat'
+  return @{ config = $Config; protocolo = $f.protocolo; servidor = $f.servidor; puerto = $f.puerto; usuario = $f.usuario; carpeta_remota = $f.carpeta_remota; carpeta_local = $f.carpeta_local
+    ftp_activo = [bool]$f.ftp_activo; ftp_epsv = [bool]$f.ftp_epsv; aceptar_certificado = [bool]$f.aceptar_certificado; usar_proxy = [bool]$f.usar_proxy
+    clave_guardada = (Test-Path $clave); clave_fecha = $(if (Test-Path $clave) { (Get-Item $clave).LastWriteTime.ToString('s') } else { '' }) }
 }
 function Concentradores {
   if (-not (Test-Path $Root)) { return ,@() }
@@ -114,6 +122,7 @@ try { $http.Start() } catch {
 }
 try { Set-Clipboard -Value $Clave } catch { }
 Write-Host "Servicio local del agente v$VersionServicio en http://localhost:$Puerto" -ForegroundColor Green
+Write-Host "Configuración: $Config"
 Write-Host "Carpeta de datos: $Root"
 Write-Host "Clave de vinculación (copiada al portapapeles): $Clave"
 Write-Host 'Pégala una vez en la aplicación: 3. Cargar datos → Agente de descarga de este PC → Vincular.'
@@ -139,6 +148,8 @@ while ($http.IsListening) {
   $ctx = $http.GetContext()
   try {
     $req = $ctx.Request; $ruta = $req.Url.AbsolutePath; $m = $req.HttpMethod
+    # ftp_config.json se vuelve a leer en cada petición: si cambias "carpeta_local" no hace falta reiniciar
+    try { $cf2 = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json; if ($cf2.carpeta_local) { $Root = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($cf2.carpeta_local)); $logFile = Join-Path $Root '_estado\descargas.log' } } catch { }
     $origin = $req.Headers['Origin']
     if ($m -eq 'OPTIONS') { Responder $ctx 204 $null; continue }
     if ($origin -and ($Origenes -notcontains $origin)) { Responder $ctx 403 @{ error = "Origen no permitido: $origin" }; continue }
@@ -149,10 +160,16 @@ while ($http.IsListening) {
         $est = $null; $ef = Join-Path $Root '_estado\estado.json'
         if (Test-Path $ef) { try { $est = Get-Content $ef -Raw -Encoding UTF8 | ConvertFrom-Json } catch { } }
         $va = ''; try { $va = ((Select-String -Path $Script -Pattern "VersionAgente = '([\d.]+)'" | Select-Object -First 1).Matches[0].Groups[1].Value) } catch { }
-        Responder $ctx 200 @{ version_servicio = $VersionServicio; version_agente = $va; carpeta = $Root; equipo = $env:COMPUTERNAME; concentradores = (Concentradores); estado = $est; tarea = (Estado-Tarea) }
+        Responder $ctx 200 @{ version_servicio = $VersionServicio; version_agente = $va; carpeta = $Root; equipo = $env:COMPUTERNAME; usuario_windows = $env:USERNAME; ftp = (Resumen-Ftp); concentradores = (Concentradores); estado = $est; tarea = (Estado-Tarea) }
         break
       }
       '^/api/descargar$' { if ($m -ne 'POST') { Responder $ctx 405 @{ error = 'Usa POST' }; break }; $ok = Iniciar-Descarga; Responder $ctx 200 @{ iniciada = $ok; tarea = (Estado-Tarea) }; break }
+      '^/api/diagnostico$' {
+        if ($m -eq 'POST') { $ok = Iniciar-Descarga '-Diagnostico'; Responder $ctx 200 @{ iniciada = $ok; tarea = (Estado-Tarea) }; break }
+        $df = Join-Path $Root '_estado\diagnostico.json'
+        if (-not (Test-Path $df)) { Responder $ctx 404 @{ error = 'Todavía no hay diagnóstico' }; break }
+        Responder $ctx 200 (Get-Content $df -Raw -Encoding UTF8 | ConvertFrom-Json); break
+      }
       '^/api/tarea$' { Responder $ctx 200 (Estado-Tarea); break }
       '^/api/abrir$' {
         if ($m -ne 'POST') { Responder $ctx 405 @{ error = 'Usa POST' }; break }

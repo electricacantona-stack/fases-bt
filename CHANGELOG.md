@@ -5,6 +5,13 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.15.0 — 2026-12-10
+- Botón «Seleccionar carpeta» en cada centro («3. Cargar datos» → «Tus centros y su carpeta» y «2. Centros»): eliges una vez la carpeta del centro en tu PC y Chrome/Edge la recuerda; después «Cargar» la lee sin volver a pedirla. Botones «Cambiar carpeta» y «Olvidar».
+- La carpeta solo se guarda si tiene archivos de ese concentrador; si es de otro, avisa de cuál es.
+- «Cargar», «Volver a leer la carpeta» y «Cargar datos» usan primero la carpeta del PC del centro y, si no tiene, la del agente.
+- Recuadro del agente: muestra los datos de acceso al FTP que usa (servidor, puerto, protocolo, usuario, carpeta, modo, contraseña guardada, archivo ftp_config.json) y avisa si son los de ejemplo o si la carpeta de descargas está vacía.
+- Botón «Revisar configuración del FTP»: lanza el diagnóstico del agente y muestra en el panel de proceso cada comprobación con su solución.
+
 ### v1.14.0 — 2026-12-10
 - Nueva pestaña «5. Energía»: balance de energía de cada centro, supervisor frente a la suma de sus contadores.
 - Vista diaria (cierres S05) y mensual (cierres S04; si faltan, suma de S05): gráfica de barras con la diferencia en %, totales del periodo, tabla y exportación CSV.
@@ -60,6 +67,11 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 ### v1.4.0 — 2026-12-10
 - Detección automática del supervisor (tabla de contadores, topología y corrientes).
 
+### v1.3.2 — 2026-12-10
+- Conexión de datos como FileZilla: PASV en lugar de EPSV y la IP del servidor en vez de la anunciada (curl --disable-epsv --ftp-skip-pasv-ip). Evita timeouts (28) con cortafuegos que filtran puertos de datos.
+- Opciones en ftp_config.json: "ftp_epsv": true (volver a EPSV) y "ftp_activo": true (modo activo).
+- El registro anota la versión de curl, el protocolo y el modo usados.
+
 ### v1.3.1 — 2026-12-10
 - Reintentos del listado (15 y 45 s) si el servidor no responde; los avisos de curl ya no cortan el script en PowerShell 5.1.
 - Descarga en tandas de 20 archivos con pausa de 2 s (configurable con "lote" y "pausa_segundos"); si una tanda se corta, espera 30 s y la repite.
@@ -78,6 +90,23 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 - Primera versión: fase por correlación de tensiones con el supervisor (V), equilibrado y salidas de BT.
 
 ## Agente de descarga (agente/descarga_ftp.ps1)
+
+### v1.4.1 — 2026-12-10
+- Las carpetas del FTP (por ejemplo OK y KO) ya no se intentan descargar como archivos (antes daban «curl (78) The file does not exist»): se reconocen en el listado largo y se saltan, con aviso en el registro.
+- Nueva opción `"subcarpetas_remotas": ["OK"]` para descargar también los archivos de esas carpetas (sin repetir los que ya estén arriba).
+- Una entrada que «no existe» en el FTP pasa a ser aviso, no error, y no se vuelve a intentar.
+
+### v1.4.0 — 2026-12-10
+- Nuevo `-Diagnostico`: revisa ftp_config.json (servidor, protocolo, puerto, usuario, carpetas, modo), la contraseña guardada, proxy y curl, DNS, puerto abierto y saludo del servidor, inicio de sesión y listado (probando PASV, EPSV y activo), lo compara con FileZilla (sin leer contraseñas) y busca otras copias de ftp_config.json con datos distintos. Resultado en `_estado\diagnostico.json`.
+- curl no usa el proxy del sistema (como FileZilla), salvo `"usar_proxy": true`.
+- El error de conexión indica servidor, puerto, protocolo y modo.
+- Servicio local v1.1.0: `/api/diagnostico`, datos de acceso al FTP en `/api/info` (nunca la contraseña) y relee `carpeta_local` sin reiniciar.
+
+### v1.3.2 — 2026-12-10
+- Conexión de datos como FileZilla: PASV sin EPSV y la IP del servidor (`disable-epsv`, `ftp-skip-pasv-ip`); opciones `ftp_activo` y `ftp_epsv`.
+
+### v1.3.1 — 2026-12-10
+- Reintentos del listado, descarga por tandas con pausa y la salida de error de curl ya no detiene el script.
 
 ### v1.3.0 — 2026-12-10
 - Servicio local (`servicio_local.ps1`, `iniciar_servicio_local.bat`) para que la aplicación lance descargas, abra la carpeta y lea los datos. Solo localhost, origen permitido y clave de vinculación.
