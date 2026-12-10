@@ -1,0 +1,78 @@
+﻿AGENTE DE DESCARGA FTP · FASES Y SALIDAS BT · v1.3.0
+============================================
+Funciona solo con Windows (PowerShell y curl.exe, que ya vienen instalados). No necesita la app de escritorio de Claude.
+
+Qué hace, cada N horas (Programador de tareas de Windows)
+  1. Descarga del FTP los informes nuevos, cada concentrador en su subcarpeta, con la extensión según el contenido
+     (los .gz y .zip los descomprime).
+  2. Vigilante: comprueba si el FTP falla, si algún CT no envía S14 nuevos desde antes de ayer, si hay archivos
+     que no reconoce, si un archivo falla una y otra vez, o si un CT lleva 3 días sin enviar nada.
+     Si hay avisos NUEVOS: notificación de Windows y correo (si lo configuras). No repite el mismo aviso cada vez.
+  3. Opcional, una vez al día: revisión con IA (API de Claude). Lee el resumen y el registro, redacta un informe con
+     las causas probables y te avisa solo si hay problemas (los lunes, resumen semanal aunque todo esté bien).
+
+Archivos
+  descarga_ftp.ps1   el agente
+  ftp_config.json    tu configuración (sin contraseñas)
+  clave*.dat         contraseñas cifradas con tu usuario de Windows (las crea el script; nadie más puede leerlas)
+
+Carpeta de datos (C:\FasesBT\datos por defecto)
+  CIR4621449037\  CIR4621621338\ ...   una subcarpeta por concentrador
+  _comunes\                            archivos sin número de concentrador delante
+  _estado\estado.json                  resumen por concentrador
+  _estado\avisos.txt                   avisos del vigilante
+  _estado\informe_ia.txt               informe de la IA (si está activada)
+  _estado\descargas.log                registro de todo
+  _estado\descargados.txt              índice de lo ya descargado (si lo borras, se descarga todo otra vez)
+
+Puesta en marcha (una vez)
+  1. Copia esta carpeta a C:\FasesBT\agente y abre PowerShell en ella.
+  2. Edita ftp_config.json:
+       protocolo        "ftp", "ftps-explicito", "ftps-implicito" o "sftp"
+       servidor, puerto, usuario, carpeta_remota (la carpeta del FTP con los datos de todos los CT)
+       carpeta_local    dónde guardar
+       concentradores   vacío = todos; o una lista, p. ej. ["CIR4621449037"]
+       cada_horas       cada cuántas horas
+       correo           servidor SMTP para los avisos (déjalo con "smtp": "" si no quieres correo)
+       ia.activar       true para la revisión con IA
+  3. Guarda las contraseñas:
+       powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1 -GuardarClave          (FTP)
+       powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1 -GuardarClaveCorreo    (solo si usas correo)
+       powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1 -GuardarClaveIA        (solo si usas la IA)
+  4. Pruebas:
+       ... -Probar         lista el FTP agrupado por concentrador, sin descargar
+       ... -ProbarAviso    muestra una notificación y envía un correo de prueba
+       ... -Diagnostico    revisa TODA la configuración del FTP y dice qué está mal y cómo arreglarlo
+                           (también desde la aplicación: «Revisar configuración del FTP»)
+  IMPORTANTE: ten UNA sola copia del agente. ftp_config.json y clave.dat van en la misma carpeta que
+  servicio_local.ps1; el servicio y la descarga usan los de esa carpeta, no los de otra copia.
+  5. Primera descarga:   powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1
+  6. Automático:         powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1 -Instalar
+     Para quitarlo:      ... -Desinstalar
+  La tarea de Windows se ejecuta con tu usuario mientras tienes la sesión iniciada.
+
+Revisión con IA (opcional)
+  - Necesita una clave de la API de Claude (platform.claude.com → API keys). Es de pago por uso; una revisión
+    al día cuesta muy poco.
+  - Es independiente de tus cuentas de claude.ai y de la app de escritorio.
+  - Envía a la API el resumen estado.json y las últimas 200 líneas del registro (números de contador y de
+    concentrador, nombres de archivo y errores). No envía las lecturas de los contadores.
+  - "version_api" es la cabecera anthropic-version de la API; si un día la API la rechaza, actualízala.
+
+En la aplicación Fases y salidas BT
+  Navegador: «Elegir carpeta» → C:\FasesBT\datos. Te deja escoger el concentrador y carga sus informes.
+
+SERVICIO LOCAL (botones del agente dentro de la aplicación)
+  Permite que la aplicación web actualice las descargas al momento, abra la carpeta de descargas y cargue
+  los datos de cada centro sin elegir carpetas.
+  1. Doble clic en iniciar_servicio_local.bat. La ventana muestra una CLAVE DE VINCULACIÓN y la copia al
+     portapapeles. Deja la ventana abierta mientras uses la aplicación.
+  2. En la aplicación: 3. Cargar datos → «Agente de descarga de este PC» → pega la clave → Vincular.
+     Si el navegador pregunta si permites acceder a dispositivos de la red local, contesta que sí.
+  3. Para que arranque solo al iniciar sesión:  powershell -ExecutionPolicy Bypass -File .\servicio_local.ps1 -Instalar
+  Seguridad: solo escucha en este PC (http://localhost:8770), solo responde a la aplicación de
+  https://electricacantona-stack.github.io con la clave correcta, y solo puede leer la carpeta de datos,
+  lanzar la descarga y abrir la carpeta en el Explorador. Para otra dirección de la aplicación, añade en
+  ftp_config.json:  "origenes_permitidos": ["https://...", "null"]
+  Si al arrancar dice «Acceso denegado», ejecuta una vez en PowerShell como administrador:
+     netsh http add urlacl url=http://localhost:8770/ user=TU_DOMINIO\TU_USUARIO

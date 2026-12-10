@@ -36,7 +36,7 @@ param(
   [switch]$Desinstalar
 )
 $ErrorActionPreference = 'Stop'
-$VersionAgente = '1.3.0'
+$VersionAgente = '1.3.2'
 # En PowerShell 5.1 $PSScriptRoot no existe aún al leer los parámetros: la ruta se calcula aquí
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Config) { $Config = Join-Path $Aqui 'ftp_config.json' }
@@ -195,7 +195,7 @@ $lock = Join-Path $est 'en_curso.lock'
 function Log([string]$m) { $l = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $m; Add-Content -Path $log -Value $l -Encoding UTF8; Write-Host $l }
 
 if (Test-Path $lock) {
-  if (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalHours -lt 2) { Log 'Otra descarga está en curso; salgo.'; exit 0 }
+  if (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalHours -lt 2) { Log 'FALLO: ya hay otra descarga en curso (ventana de PowerShell o tarea programada). Espera a que termine y vuelve a intentarlo.'; exit 2 }
   Remove-Item $lock -Force
 }
 New-Item -ItemType File -Force -Path $lock | Out-Null
@@ -214,7 +214,15 @@ try {
   if ($c.usuario) { $lineas += ('user = "' + (& $esc ($c.usuario + ':' + $pass)) + '"') }
   if ($c.protocolo -eq 'ftps-explicito') { $lineas += 'ssl-reqd' }
   if ($c.aceptar_certificado) { $lineas += 'insecure' }
+  # Modo de conexión de datos como FileZilla: PASV (no EPSV) y la IP del servidor, no la que anuncie en la respuesta
+  $modo = 'pasivo (PASV)'
+  if ($c.protocolo -ne 'sftp') {
+    if ($c.ftp_activo) { $lineas += 'ftp-port = -'; $modo = 'activo (PORT)' }
+    else { if (-not $c.ftp_epsv) { $lineas += 'disable-epsv' } else { $modo = 'pasivo (EPSV)' }; $lineas += 'ftp-skip-pasv-ip' }
+  }
   Set-Content -Path $cfgCurl -Value $lineas -Encoding ASCII
+  $verCurl = ''; try { $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $verCurl = ((& $curl -V 2>$null | Select-Object -First 1) -split ' ')[1]; $ErrorActionPreference = $prev } catch { }
+  Log "Agente v$VersionAgente · curl $verCurl · $($c.protocolo) $($c.servidor) · modo $modo"
 
   $esquema = switch ($c.protocolo) { 'sftp' { 'sftp' } 'ftps-implicito' { 'ftps' } default { 'ftp' } }
   $puerto = ''; if ($c.puerto) { $puerto = ':' + $c.puerto }
@@ -222,8 +230,20 @@ try {
   $dirEnc = ($dir.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
   $base = "${esquema}://$($c.servidor)$puerto$($dirEnc.TrimEnd('/'))/"
 
-  $lista = & $curl -K $cfgCurl --list-only $base 2>&1
-  if ($LASTEXITCODE -ne 0) { throw "No se pudo listar $base : $lista" }
+  function Ejecutar-Curl([string[]]$argumentos) {
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $o = @(& $curl @argumentos 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
+    return @{ salida = $o; codigo = $code }
+  }
+  # Listado con reintentos: algunos servidores cortan unos minutos si reciben muchas conexiones seguidas
+  $esperas = @(0, 15, 45); $r = $null
+  foreach ($w in $esperas) {
+    if ($w) { Log "Reintento del listado dentro de $w s (curl $($r.codigo): $(($r.salida | Select-Object -Last 1)))"; Start-Sleep -Seconds $w }
+    $r = Ejecutar-Curl @('-K', $cfgCurl, '--list-only', $base)
+    if ($r.codigo -eq 0) { break }
+  }
+  if ($r.codigo -ne 0) { throw "No se pudo conectar con el FTP tras 3 intentos (curl $($r.codigo)): $(($r.salida | Select-Object -Last 1)). Si acabas de hacer una descarga grande, el servidor puede haber bloqueado la conexión unos minutos." }
+  $lista = $r.salida
   $nombres = @($lista | ForEach-Object { ($_ -as [string]).Trim() } | Where-Object { $_ -and $_ -ne '.' -and $_ -ne '..' } | ForEach-Object { ($_ -split '/')[-1] })
   $resumen.archivos_en_servidor = $nombres.Count
   $reCnc = '^([A-Za-z]{2,4}\d{6,})(?=[_\-. ]|$)'
@@ -286,13 +306,19 @@ try {
   }
 
   $nuevosPorCnc = @{}
-  for ($i = 0; $i -lt $pendientes.Count; $i += 40) {
-    $lote = $pendientes[$i..([Math]::Min($i + 39, $pendientes.Count - 1))]
+  $tam = 20; if ($c.lote) { $tam = [Math]::Max(1, [int]$c.lote) }
+  $pausa = 2; if ($null -ne $c.pausa_segundos) { $pausa = [Math]::Max(0, [int]$c.pausa_segundos) }
+  for ($i = 0; $i -lt $pendientes.Count; $i += $tam) {
+    if ($i -and $pausa) { Start-Sleep -Seconds $pausa }
+    $lote = $pendientes[$i..([Math]::Min($i + $tam - 1, $pendientes.Count - 1))]
     $args2 = @('-K', $cfgCurl, '--create-dirs')
     foreach ($p in $lote) {
       $args2 += @('-o', (Join-Path (Join-Path $root $p.cnc) $p.nombre), ($base + [Uri]::EscapeDataString($p.nombre)))
     }
-    $salida = & $curl @args2 2>&1
+    $rr = Ejecutar-Curl $args2
+    if ($rr.codigo -in 7, 28, 56) { Log "Tanda cortada por el servidor (curl $($rr.codigo)); espero 30 s y la repito."; Start-Sleep -Seconds 30; $rr = Ejecutar-Curl $args2 }
+    $salida = ($rr.salida | Select-Object -Last 2) -join ' '
+    Log ("Descargados {0} de {1}" -f [Math]::Min($i + $tam, $pendientes.Count), $pendientes.Count)
     foreach ($p in $lote) {
       $ruta = Join-Path (Join-Path $root $p.cnc) $p.nombre
       if ((Test-Path $ruta) -and (Get-Item $ruta).Length -gt 0) {
