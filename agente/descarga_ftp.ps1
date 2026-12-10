@@ -1,4 +1,5 @@
 ﻿<#
+  Agente de descarga FTP · Fases y salidas BT · v1.2.0
   Descarga de informes del FTP de telegestión a una carpeta local, un subcarpeta por concentrador.
 
   Uso (desde la carpeta del script):
@@ -35,6 +36,7 @@ param(
   [switch]$Desinstalar
 )
 $ErrorActionPreference = 'Stop'
+$VersionAgente = '1.2.0'
 # En PowerShell 5.1 $PSScriptRoot no existe aún al leer los parámetros: la ruta se calcula aquí
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Config) { $Config = Join-Path $Aqui 'ftp_config.json' }
@@ -200,7 +202,7 @@ New-Item -ItemType File -Force -Path $lock | Out-Null
 
 $curl = (Get-Command curl.exe -ErrorAction SilentlyContinue).Source
 $cfgCurl = Join-Path $env:TEMP ('fasesbt_' + [guid]::NewGuid().ToString('N') + '.cfg')
-$resumen = [ordered]@{ ultima_ejecucion = (Get-Date).ToString('s'); resultado = 'ok'; servidor = $c.servidor; carpeta_remota = $c.carpeta_remota; archivos_en_servidor = 0; nuevos = 0; errores = @(); concentradores = [ordered]@{} }
+$resumen = [ordered]@{ version_agente = $VersionAgente; ultima_ejecucion = (Get-Date).ToString('s'); resultado = 'ok'; servidor = $c.servidor; carpeta_remota = $c.carpeta_remota; archivos_en_servidor = 0; nuevos = 0; errores = @(); concentradores = [ordered]@{} }
 try {
   if (-not $curl) { throw 'No encuentro curl.exe (viene con Windows 10 1803 o posterior).' }
   if ($c.protocolo -eq 'sftp' -and -not ((& $curl -V) -match 'sftp')) { throw 'El curl de este PC no admite SFTP. Usa FTP/FTPS o instala un curl con SFTP.' }
@@ -244,7 +246,7 @@ try {
     if ($hechos.Contains($n)) { continue }
     $pendientes += [pscustomobject]@{ nombre = $n; cnc = $cnc }
   }
-  Log "Servidor: $($nombres.Count) archivos; nuevos por descargar: $($pendientes.Count)"
+  Log "Agente v$VersionAgente · servidor: $($nombres.Count) archivos; nuevos por descargar: $($pendientes.Count)"
 
   # Extensión según el contenido
   function Poner-Extension($ruta, $cnc) {

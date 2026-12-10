@@ -1,0 +1,67 @@
+# Historial de versiones
+
+Formato: [versionado semántico](https://semver.org/lang/es/) — MAYOR.MENOR.PARCHE.
+Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una versión cerrada, una *Release* con la etiqueta `vX.Y.Z`.
+
+## Aplicación (index.html)
+
+### v1.10.0 — 2026-12-10
+- Cada aviso de datos que faltan trae sus botones de carga: elegir carpeta, añadir archivos (S14, S26, S02, S11, tabla) sin perder lo ya cargado, crear o editar el centro, elegir supervisor e ir a salidas.
+- Los archivos que se añaden y son de otro concentrador se rechazan con aviso.
+- Número de versión visible en la cabecera, la pantalla de acceso y el pie.
+
+### v1.9.0 — 2026-12-10
+- Publicación en GitHub Pages con acceso mediante cuenta y token de GitHub.
+- Datos compartidos (centros, salidas, supervisores, correcciones) en el repositorio privado `fases-bt-datos`; un commit por cambio, con reintento si dos administradores guardan a la vez.
+- Roles por permiso en el repositorio: Read = consulta, Write = administrador.
+
+### v1.8.0 — 2026-12-10
+- Modo servidor propio (VPS) con usuarios, roles, contraseñas cifradas y auditoría.
+
+### v1.7.0 — 2026-12-10
+- Lista de datos que faltan, con el procedimiento para conseguirlos.
+- Estado de carga por fase: media, P95, máximo, % sobre la nominal del trafo y perfil horario.
+
+### v1.6.0 — 2026-12-10
+- Registro de centros de transformación: concentrador, supervisor, kVA, salidas, ubicación y notas.
+
+### v1.5.0 — 2026-12-10
+- Selección del centro por el número de concentrador al comienzo del nombre de los archivos.
+- Archivos sin extensión reconocidos por su contenido (XML, tablas, .gz, .zip).
+- Descarga FTP desde la aplicación de escritorio y lectura de la carpeta del agente.
+
+### v1.4.0 — 2026-12-10
+- Detección automática del supervisor (tabla de contadores, topología y corrientes).
+
+### v1.3.0 — 2026-12-10
+- Tabla de contadores: relación MAC–contador, estado y % de comunicación.
+
+### v1.2.0 — 2026-12-10
+- Topología PRIME (S11): árbol de switches, contadores lejanos, salidas desde las ramas, métodos P y T.
+
+### v1.1.0 — 2026-12-10
+- Métodos de balance de corrientes (I) y agrupación de tensiones (G), con votación.
+
+### v1.0.0 — 2026-12-10
+- Primera versión: fase por correlación de tensiones con el supervisor (V), equilibrado y salidas de BT.
+
+## Agente de descarga (agente/descarga_ftp.ps1)
+
+### v1.2.0 — 2026-12-10
+- Corregido el arranque en PowerShell 5.1 (ruta de la configuración).
+
+### v1.1.0 — 2026-12-10
+- Vigilante con avisos por notificación de Windows y correo; revisión opcional con la API de Claude.
+
+### v1.0.0 — 2026-12-10
+- Descarga incremental por concentrador, extensión por contenido, .gz y .zip, programación en Windows.
+
+## Herramientas
+
+### subir_a_github v1.0.1 — 2026-12-10
+- El token se lee del portapapeles (en la ventana de comandos Ctrl+V no pega en campos ocultos) y se valida su formato antes de guardarlo.
+- Si el token guardado no es válido, se vuelve a pedir solo.
+- Si no se llega a GitHub, se muestra la causa real (red, proxy, antivirus) en vez de «respondió 0».
+
+### subir_a_github v1.0.0 — 2026-12-10
+- `subir_a_github.bat`: sube la carpeta a GitHub en un solo commit «vX.Y.Z: resumen» (versión de `VERSION`, resumen del CHANGELOG) y crea la Release si se pide. Sin Git; token cifrado con DPAPI.

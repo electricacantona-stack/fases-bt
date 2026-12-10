@@ -1,5 +1,7 @@
 # Fases y salidas BT
 
+**Versión actual: v1.10.0** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.2.0
+
 Aplicación web para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, ver el estado de carga de cada fase, proponer cambios para equilibrarlas y asignar los contadores a las salidas de baja tensión.
 
 - **La aplicación** (`index.html`) se publica con GitHub Pages.
@@ -44,6 +46,13 @@ Aplicación web para identificar en qué fase está cada contador de un centro d
 - La página de la aplicación es pública, pero no contiene datos: sin un token con acceso a `fases-bt-datos` no se ve ningún centro.
 - El historial de commits de `fases-bt-datos` es el registro de quién cambió qué y cuándo.
 
-## Actualizar la aplicación
+## Actualizar la aplicación (control de versiones)
 
-Sustituye `index.html` por la versión nueva y haz commit. GitHub Pages la publica en un minuto.
+**Automático (recomendado):** pon los archivos nuevos en tu copia local de esta carpeta, sube el número en `VERSION`, añade el apartado en `CHANGELOG.md` y haz doble clic en **`subir_a_github.bat`**. Sube todo en un commit `vX.Y.Z: resumen` y te pregunta si crear la Release. La primera vez pide un token (fine-grained, acceso a `fases-bt`, *Contents: Read and write*) y lo guarda cifrado en `token_github.dat`, que nunca se sube. No borra en GitHub los archivos que quites de la carpeta: eso se hace a mano en GitHub.
+
+**A mano:**
+
+1. Sustituye los archivos que cambien (`index.html`, `VERSION`, `CHANGELOG.md`, `agente/…`).
+2. En *Commit changes* escribe como mensaje `vX.Y.Z: resumen del cambio` (por ejemplo `v1.10.0: botones de carga en los avisos`).
+3. Para versiones cerradas: *Releases* → *Draft a new release* → etiqueta `vX.Y.Z` → copia el apartado de esa versión del CHANGELOG.
+4. GitHub Pages publica la versión nueva en un minuto; la versión aparece arriba en la aplicación.

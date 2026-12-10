@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="version" content="1.10.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -71,7 +72,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><form id="gh-form" autocomplete="off">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT</h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.10.0</span></h1>
   <p class="small" style="margin:0">Entra con tu cuenta de GitHub. Necesitas acceso al repositorio de datos <b id="gh-repo"></b> y un token personal.</p>
   <label>Token de GitHub<input type="password" id="gh-token" required placeholder="github_pat_…"></label>
   <label class="row" style="color:var(--ink);font-weight:400"><input type="checkbox" id="gh-keep" style="width:22px;height:22px"> Recordar en este equipo (si no, se olvida al cerrar el navegador)</label>
@@ -88,7 +89,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión</h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.10.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -208,7 +209,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
     <p style="margin:0 0 12px">Elige la carpeta del centro o arrastra aquí los archivos XML/CSV.</p>
     <div class="row" style="justify-content:center">
       <label class="btn pri" for="f-dir">Elegir carpeta</label><input id="f-dir" type="file" webkitdirectory multiple hidden>
-      <label class="btn" for="f-files">Elegir archivos</label><input id="f-files" type="file" multiple accept=".xml,.csv,.txt,.json,.gz" hidden>
+      <label class="btn" for="f-files">Elegir archivos</label><input id="f-files" type="file" multiple accept=".xml,.csv,.txt,.json,.gz" hidden><input id="f-add" type="file" multiple hidden>
       <button id="b-sample" type="button">Probar con datos de ejemplo</button>
     </div>
     <p class="small mute" id="prog" style="margin:12px 0 0">Los archivos se leen en tu navegador; no se envían a ningún sitio. Si la carpeta tiene datos de varios centros, la aplicación los separa por el número de concentrador con que empieza el nombre de cada archivo.</p>
@@ -382,7 +383,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap">V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.10.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1073,6 +1074,7 @@ if (typeof module !== 'undefined') module.exports = { isDataName, sniff, cncFrom
 </script>
 <script>
 {
+const APP_VERSION = '1.10.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1171,26 +1173,48 @@ function renderCtPick(g, origin) {
   noteKnown(g);
   $('#ct-q').oninput = () => { renderCtPick(g, origin); const i = $('#ct-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
 }
+async function parseItems(items, label) {
+  const out = []; let cfgFile = null, n = 0;
+  for (const f of items) {
+    if (/\.zip$/i.test(f.name)) continue;
+    n++; $('#prog').textContent = `${label} ${n} de ${items.length}: ${baseName(f.name)}`;
+    let text;
+    try { text = await f.text(); } catch (e) { out.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); continue; }
+    if (/\.json$/i.test(f.name) || /^\s*\{/.test(text)) { try { cfgFile = JSON.parse(text); } catch (e) {} continue; }
+    try { out.push(/^\s*</.test(text) ? parseReportXML(text, f.name) : parseCSV(text, f.name)); }
+    catch (e) { out.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); }
+  }
+  return { out, cfgFile, n };
+}
 async function loadItems(items, cnc) {
   const days = +$('#o-days').value || 0;
   const names = new Set(filterRecent(items.map(i => i.name), days));
   items = items.filter(i => names.has(i.name));
-  parsed = []; sampleTruth = null; let cfgFile = null, n = 0;
+  sampleTruth = null;
   const zips = items.filter(i => /\.zip$/i.test(i.name));
-  for (const f of items) {
-    if (/\.zip$/i.test(f.name)) continue;
-    n++; $('#prog').textContent = `Leyendo ${n} de ${items.length}: ${baseName(f.name)}`;
-    let text;
-    try { text = await f.text(); } catch (e) { parsed.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); continue; }
-    if (/\.json$/i.test(f.name) || /^\s*\{/.test(text)) { try { cfgFile = JSON.parse(text); } catch (e) {} continue; }
-    try {
-      parsed.push(/^\s*</.test(text) ? parseReportXML(text, f.name) : parseCSV(text, f.name));
-    } catch (e) { parsed.push({ file: f.name, report: '?', rows: [], cncs: new Set(), meterAttrs: {}, topo: {}, errors: ['No se pudo leer: ' + e.message] }); }
-  }
-  $('#prog').textContent = `${n} archivos leídos${cnc ? ' del concentrador ' + cnc : ''}${days ? ` (últimos ${days} días)` : ''}.` + (zips.length ? ` ${zips.length} .zip sin abrir: en el navegador no se pueden descomprimir; descomprímelos en la carpeta o usa la aplicación de escritorio.` : '');
+  const r = await parseItems(items, 'Leyendo');
+  parsed = r.out;
+  $('#prog').textContent = `${r.n} archivos leídos${cnc ? ' del concentrador ' + cnc : ''}${days ? ` (últimos ${days} días)` : ''}.` + (zips.length ? ` ${zips.length} .zip sin abrir: en el navegador no se pueden descomprimir; descomprímelos en la carpeta o usa la aplicación de escritorio.` : '');
   $('#ct-pick').hidden = true;
-  afterLoad(cfgFile, cnc);
+  afterLoad(r.cfgFile, cnc);
 }
+// Añade archivos al centro ya cargado sin perder lo que hay (desde los avisos de datos que faltan)
+async function addFiles(list) {
+  let items = [...list].map(fileItem).filter(it => isDataName(it.name));
+  if (!items.length) { flash('No hay archivos XML, CSV, TXT o GZ en la selección.', true); return; }
+  const cur = String(cfg.cnc || '').toUpperCase();
+  const otros = cur ? items.filter(it => cncFromName(it.name) && cncFromName(it.name) !== cur) : [];
+  if (cur) items = items.filter(it => !otros.includes(it));
+  const r = await parseItems(items, 'Añadiendo');
+  const ajenos = cur ? r.out.filter(p => p.cncs.size && !p.cncs.has(cur)) : [];
+  const buenos = r.out.filter(p => !ajenos.includes(p));
+  const nombres = new Set(buenos.map(p => p.file));
+  parsed = parsed.filter(p => !nombres.has(p.file)).concat(buenos);
+  afterLoad(r.cfgFile, cur || undefined);
+  const aviso = (otros.length + ajenos.length) ? ` ${otros.length + ajenos.length} archivos eran de otro concentrador y no se han añadido.` : '';
+  flash(`${buenos.length} archivos añadidos${cur ? ' a ' + cncLabel() : ''}.${aviso}`, !buenos.length);
+}
+function flash(t, bad) { const p = $('#prog'); p.textContent = t; const c = $('#chk-flash'); if (c) { c.textContent = t; c.style.color = bad ? 'var(--red)' : 'var(--ok)'; } }
 function loadSample() {
   const s = genSample();
   parsed = s.files.map(f => parseReportXML(f.text, f.name));
@@ -1410,7 +1434,7 @@ const PROC = {
 };
 function dataStatus() {
   const items = [], ctr = ctOf(cfg.cnc), loaded = !!(parsed.length && cfg.cnc);
-  const add = (id, label, st, detail, why, proc, extra) => items.push({ id, label, st, detail, why, proc, extra: extra || '' });
+  const add = (id, label, st, detail, why, proc, extra) => items.push({ id, label, st, detail, why, proc, extra: extra || '', acts: ACTS[id] ? ACTS[id]() : [] });
   add('carpeta', 'Datos del centro cargados', loaded ? 'ok' : 'no', loaded ? `${parsed.length} archivos de ${cncLabel()}` : 'Todavía no has cargado ningún centro.', 'Todo lo demás sale de estos archivos.', PROC.carpeta);
   add('centro', 'Centro registrado', ctr ? 'ok' : 'no', ctr ? `${ctr.nombre}${ctr.codigo ? ' (' + ctr.codigo + ')' : ''}` : 'Este concentrador no tiene un centro asignado.', 'Guarda el supervisor, los kVA y las salidas de este CT.', PROC.centro);
   if (!loaded) return items;
@@ -1432,6 +1456,33 @@ function dataStatus() {
   add('salidas', 'Salidas de BT y contadores asignados', nAsig ? (known.length && nAsig / known.length >= 0.9 ? 'ok' : 'par') : 'opt', nAsig ? `${nAsig} contadores asignados a ${cfg.salidas.length} salidas.` : 'Opcional, pero recomendado para equilibrar.', 'El equilibrado propone los cambios dentro de cada salida.', PROC.salidas);
   return items;
 }
+
+// Botones de carga de cada aviso: [texto, acción]
+const ACTS = {
+  carpeta: () => [['Elegir carpeta de datos', 'pick-dir'], ['Elegir archivos', 'pick-files'], ...(desk ? [['Cargar de la carpeta local', 'local-dir']] : [])],
+  centro: () => RO ? [] : [[ctOf(cfg.cnc) ? 'Editar el centro' : 'Crear el centro de este concentrador', 'ct-edit']],
+  sup: () => [['Elegir supervisor', 'sup-pick'], ...(RO ? [] : [['Asignarlo en el centro', 'ct-edit']]), ['Añadir tabla de contadores', 'add-files']],
+  s14sup: () => [['Añadir archivos S14', 'add-files'], ['Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
+  isup: () => [['Añadir archivos S14', 'add-files'], ['Volver a leer la carpeta', 'pick-dir']],
+  s14cnt: () => [['Añadir archivos S14 o S26', 'add-files'], ['Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
+  corr: () => [['Añadir archivos S14 o S02', 'add-files'], ['Volver a leer la carpeta', 'pick-dir']],
+  kva: () => RO ? [] : [['Indicar los kVA en el centro', 'ct-edit']],
+  tabla: () => [['Añadir tabla de contadores', 'add-files']],
+  s11: () => [['Añadir el S11', 'add-files']],
+  salidas: () => RO ? [['Ver salidas', 'go-salidas']] : [['Ir a Salidas BT', 'go-salidas'], ...(topo && topo.mapped ? [['Crear salidas desde la topología', 'sal-topo']] : [])]
+};
+const ACTIONS = {
+  'pick-dir': () => $('#f-dir').click(),
+  'pick-files': () => $('#f-files').click(),
+  'add-files': () => { if (!cfg.cnc) { $('#f-files').click(); return; } $('#f-add').click(); },
+  'local-dir': () => { location.hash = 'datos'; $('#ftp-box').open = true; localDirList(); },
+  'ct-edit': () => { location.hash = 'centros'; const c = ctOf(cfg.cnc); openCtForm(c || null); if (!c) { $('#ct-cnc').value = cfg.cnc || ''; ctFormInfo(); } if (c && !+c.kva) $('#ct-kva').focus(); },
+  'sup-pick': () => { location.hash = 'datos'; const s = $('#o-sup'); setTimeout(() => { s.scrollIntoView({ block: 'center' }); s.focus(); }, 50); },
+  'go-salidas': () => { location.hash = 'salidas'; },
+  'sal-topo': () => { location.hash = 'salidas'; salidasFromTopo(); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (!b) return; const f = ACTIONS[b.dataset.act]; if (f) f(); });
+const actBtns = (acts, small) => acts.length ? `<div class="acts" style="margin-top:8px">${acts.map(([t, k], i) => `<button type="button" data-act="${k}" class="${i === 0 && !small ? 'pri' : ''}">${esc(t)}</button>`).join('')}</div>` : '';
 const ST_TXT = { ok: 'Listo', par: 'Incompleto', no: 'Falta', opt: 'Opcional' };
 function renderChecklist() {
   const items = dataStatus(), g = id => items.find(x => x.id === id);
@@ -1441,11 +1492,12 @@ function renderChecklist() {
     ['Ver el estado de carga de cada fase', ['carpeta', 'sup', 'isup', 'kva']],
     ['Proponer cambios para equilibrar', ['carpeta', 'sup', 's14sup', 's14cnt', 'corr']]
   ];
-  const goalsHtml = '<div class="goals">' + goals.map(([t, ids]) => { const miss = ids.filter(id => !g(id) || g(id).st !== 'ok'); return `<div><span class="small mute">${t}</span><b>${miss.length ? `Faltan ${miss.length} datos` : 'Listo'}</b><span class="small mute">${miss.length ? miss.map(id => g(id)?.label || PROC_LABEL[id]).join(' · ') : 'Tienes todo lo necesario.'}</span></div>`; }).join('') + '</div>';
-  $('#chk').innerHTML = `<h3 style="margin:0 0 8px">Qué datos tienes y cuáles faltan${cfg.cnc ? ' · ' + esc(cncLabel()) : ''}</h3>` + goalsHtml +
-    '<div class="chk">' + items.map(x => `<details ${x.st === 'no' || x.st === 'par' ? 'open' : ''}><summary><span class="st ${x.st}">${ST_TXT[x.st]}</span><span><b>${esc(x.label)}</b><br><span class="small">${x.detail}</span></span><span class="why">${esc(x.why)}</span></summary>${x.st !== 'ok' ? `<div class="proc"><b>Cómo conseguirlo</b><ol>${x.proc.map(p => `<li>${p}</li>`).join('')}</ol>${x.extra}</div>` : x.extra ? `<div class="proc">${x.extra}</div>` : ''}</details>`).join('') + '</div>';
+  const goalsHtml = '<div class="goals">' + goals.map(([t, ids]) => { const miss = ids.filter(id => !g(id) || g(id).st !== 'ok'); return `<div><span class="small mute">${t}</span><b>${miss.length ? (miss.length === 1 ? 'Falta 1 dato' : `Faltan ${miss.length} datos`) : 'Listo'}</b><span class="small mute">${miss.length ? miss.map(id => g(id)?.label || PROC_LABEL[id]).join(' · ') : 'Tienes todo lo necesario.'}</span></div>`; }).join('') + '</div>';
+  $('#chk').innerHTML = `<p class="small" id="chk-flash" aria-live="polite" style="margin:0 0 6px;min-height:1.2em"></p><h3 style="margin:0 0 8px">Qué datos tienes y cuáles faltan${cfg.cnc ? ' · ' + esc(cncLabel()) : ''}</h3>` + goalsHtml +
+    '<div class="chk">' + items.map(x => `<details ${x.st === 'no' || x.st === 'par' ? 'open' : ''}><summary><span class="st ${x.st}">${ST_TXT[x.st]}</span><span><b>${esc(x.label)}</b><br><span class="small">${x.detail}</span></span><span class="why">${esc(x.why)}</span></summary>${x.st !== 'ok' ? `<div class="proc">${actBtns(x.acts)}<b style="display:block;margin-top:12px">Cómo conseguirlo</b><ol>${x.proc.map(p => `<li>${p}</li>`).join('')}</ol>${x.extra}</div>` : x.extra ? `<div class="proc">${x.extra}</div>` : ''}</details>`).join('') + '</div>';
   const miss = items.filter(x => x.st === 'no' || x.st === 'par');
-  $('#chk-mini').innerHTML = miss.length ? `<p class="note small">${miss.length === 1 ? 'Falta un dato' : `Faltan ${miss.length} datos`}: ${miss.map(x => esc(x.label)).join(' · ')}. <a href="#datos">Ver qué falta y cómo conseguirlo</a>.</p>` : '';
+  $('#chk-mini').innerHTML = miss.length ? `<div class="note small"><b>${miss.length === 1 ? 'Falta un dato' : `Faltan ${miss.length} datos`}.</b> <a href="#datos">Ver qué falta y cómo conseguirlo</a>` +
+    miss.map(x => `<div class="row" style="gap:8px;margin-top:8px;align-items:center"><span class="st ${x.st}" style="font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px">${ST_TXT[x.st]}</span><span style="flex:1 1 220px">${esc(x.label)}</span>${actBtns(x.acts.slice(0, 2), true).replace('margin-top:8px', 'margin-top:0')}</div>`).join('') + '</div>' : '';
 }
 const PROC_LABEL = { sup: 'Supervisor identificado', s14sup: 'Tensión del supervisor', s14cnt: 'Tensión de los contadores', corr: 'Carga de los contadores', isup: 'Corriente del supervisor', kva: 'Potencia del trafo' };
 
@@ -1836,6 +1888,8 @@ $('#b-csv').onclick = () => {
 // ---- Eventos ----
 $('#f-dir').onchange = e => { loadFiles(e.target.files); e.target.value = ''; };
 $('#f-files').onchange = e => { loadFiles(e.target.files); e.target.value = ''; };
+$('#f-add').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+document.querySelectorAll('.app-version').forEach(x => x.textContent = 'v' + APP_VERSION);
 $('#f-cfg').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { mergeCfg(JSON.parse(await f.text())); if (ds) { rebuild(); run(); } $('#prog').textContent = 'Configuración importada.'; } catch (er) { $('#prog').textContent = 'El archivo de configuración no es válido.'; } };
 $('#b-sample').onclick = loadSample;
 const drop = $('#drop');
