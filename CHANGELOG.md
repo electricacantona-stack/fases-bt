@@ -5,6 +5,10 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.19.2 — 2026-12-11
+- Balance de energía: nuevo **Detalle por contador** (energía de cada uno en los días del S05, % del supervisor, días con dato, hora de cierre, periodos) con avisos para encontrar por qué no cuadra: consumo enorme (otro supervisor o suministro de otro trafo), cierres a otra hora que el supervisor, horas variables, saltos, contadores del centro sin S05. Exportable a CSV.
+- Si un cierre no trae el total (Pt=0), se suman sus periodos (antes se tomaba solo el periodo 1).
+
 ### v1.19.1 — 2026-12-11
 - Balance de energía: los S05/S04 de Circutor dan los registros en **kWh** (el estándar dice Wh) y la aplicación los dividía otra vez entre 1000, así que salía unas 1000 veces menos energía (2 kWh en 9 días en BORRAXEIROS en lugar de unos 2000). Ahora la unidad se detecta sola: con la tensión y corriente del supervisor (S14) si las hay, o por el consumo diario típico de los contadores. La pantalla indica en qué unidad se han leído y por qué.
 
