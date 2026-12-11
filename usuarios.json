@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "kdf": "PBKDF2-SHA256",
+ "iter": 600000,
+ "pepper": "3Szc6l7elHaToXO8MAP4kQ==",
+ "cuentas": [
+  {
+   "id": "fdacf395e6672d326e6089fbc69351df60fea42fe1969d720968e2bf36778962",
+   "salt": "3yy751JIO6SW/FE6D0pHBw==",
+   "iv": "kPn4ycHrxBuefiPK",
+   "ct": "XzpZ7mGkmtkkpYCKAUNUcKLA0B1jev9OAHCofbEZtvpZkaBh5tj+kM4WHkCd+9xHTDLmkVsK3MiORl+P6QGy6MGc1SZxGC8Jl9nAwVlDQQnZ+rhy4FybXIPlAkq7kUQno0SLBLNLgWiUBwey3rhunTcxAHr83wWsf+PfWIKFdatoYqg4goVxU48vlIS5zrEp1wJgbtYZbqEM+KldDv4HP3vdoNH43eGNmK7aCglaqs8="
+  }
+ ]
+}
