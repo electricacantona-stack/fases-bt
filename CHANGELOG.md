@@ -5,6 +5,11 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.19.3 — 2026-12-11
+- Balance de energía con **autoconsumo**: los días en que un contador vierte a la red más de lo que consume (energía neta negativa) se tomaban como «salto de registro» y se descartaban, así que la energía vertida no se restaba y la suma de contadores salía alta (pérdidas cerca de 0 o negativas). Ahora la importada y la exportada se comprueban por separado (cada una solo puede crecer) y la neta negativa se resta. En BORRAXEIROS afectaba a ZIV0036052589 y ZIV0050209130.
+- Detalle por contador con energía importada, exportada y neta, y aviso de autoconsumo; resumen de la energía vertida por los contadores con autoconsumo.
+- Los archivos que solo traen cierres de energía (S05/S04) ya no salen como «sin lecturas utilizables».
+
 ### v1.19.2 — 2026-12-11
 - Balance de energía: nuevo **Detalle por contador** (energía de cada uno en los días del S05, % del supervisor, días con dato, hora de cierre, periodos) con avisos para encontrar por qué no cuadra: consumo enorme (otro supervisor o suministro de otro trafo), cierres a otra hora que el supervisor, horas variables, saltos, contadores del centro sin S05. Exportable a CSV.
 - Si un cierre no trae el total (Pt=0), se suman sus periodos (antes se tomaba solo el periodo 1).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.19.2">
+<meta name="version" content="1.19.3">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -90,7 +90,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.19.2</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.19.3</span></h1>
   <form id="gh-form" autocomplete="on">
     <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
@@ -110,7 +110,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.19.2</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.19.3</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -494,7 +494,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.19.2</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.19.3</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1142,15 +1142,19 @@ function energyBalance(parsedList, supId, meterIds) {
   const byMeter = new Map();
   for (const r of recs) if (r.rep === 'S05' && !isNaN(r.t) && !isNaN(r.AIa)) { if (!byMeter.has(r.meter)) byMeter.set(r.meter, []); byMeter.get(r.meter).push(r); }
   const daily = new Map(); // meter -> Map(day -> kWh)
-  const jumps = [];
+  const jumps = [], imp = new Map(); // imp: contador -> energía importada y exportada en los días válidos
   for (const [m, list] of byMeter) {
     list.sort((x, y) => x.t - y.t);
     const mp = new Map();
     for (let i = 1; i < list.length; i++) {
       const a = list[i - 1], b = list[i];
       if (b.t - a.t > 1440 * 1.5 || b.t - a.t < 1440 * 0.5) continue; // solo días consecutivos
-      const e = (net(b.AIa, b.AEa) - net(a.AIa, a.AEa)) / DIV;
-      if (e < -0.01 || e > 5000) { jumps.push(m); continue; } // cambio de contador o dato erróneo
+      // Importada y exportada por separado: cada registro solo puede crecer. La neta puede ser negativa
+      // (autoconsumo que vierte a la red más de lo que consume): eso NO es un salto y se resta.
+      const dI = (b.AIa - a.AIa) / DIV, dE = (isNaN(b.AEa) || isNaN(a.AEa)) ? 0 : (b.AEa - a.AEa) / DIV;
+      if (dI < -0.01 || dE < -0.01 || dI > 5000 || dE > 5000) { jumps.push(m); continue; } // cambio de contador o dato erróneo
+      const e = dI - dE;
+      if (!imp.has(m)) imp.set(m, { i: 0, e: 0 }); imp.get(m).i += dI; imp.get(m).e += dE;
       // un cierre a las 00:00 corresponde al día anterior
       mp.set(dayKey(b.t - 1), e);
     }
@@ -1166,9 +1170,10 @@ function energyBalance(parsedList, supId, meterIds) {
     list.forEach((r, i) => {
       const mk = !isNaN(r.ti) ? monthKey(r.ti) : monthKey(r.t - 1);
       let e = NaN;
-      if (!isNaN(r.AIi)) e = net(r.AIi, r.AEi) / DIV;
-      else if (i > 0 && !isNaN(list[i - 1].AIa)) e = (net(r.AIa, r.AEa) - net(list[i - 1].AIa, list[i - 1].AEa)) / DIV;
-      if (!isNaN(e) && e >= -0.01) mp.set(mk, e);
+      let ok = true;
+      if (!isNaN(r.AIi)) { e = net(r.AIi, r.AEi) / DIV; ok = r.AIi >= 0 && (isNaN(r.AEi) || r.AEi >= 0); }
+      else if (i > 0 && !isNaN(list[i - 1].AIa)) { const p = list[i - 1], dI = r.AIa - p.AIa, dE = (isNaN(r.AEa) || isNaN(p.AEa)) ? 0 : r.AEa - p.AEa; ok = dI >= -0.01 && dE >= -0.01; e = (dI - dE) / DIV; }
+      if (!isNaN(e) && ok) mp.set(mk, e);
     });
     monthly.set(m, mp);
   }
@@ -1196,7 +1201,8 @@ function energyBalance(parsedList, supId, meterIds) {
     const mp = daily.get(m) || new Map(), horas = new Map();
     for (const r of l) horas.set(hh(r.t), (horas.get(hh(r.t)) || 0) + 1);
     const hora = [...horas.entries()].sort((a, b) => b[1] - a[1])[0];
-    return { meter: m, sup: m === supId, kwh: [...mp.values()].reduce((a, b) => a + b, 0), dias: mp.size, hora: hora ? hora[0] : '', horasDistintas: horas.size, periodos: [...new Set(l.flatMap(r => r.pts || [r.pt]))].join(','), sumaPeriodos: l.some(r => r.sumaPeriodos), salto: jumps.includes(m), enLista: !ids.size || ids.has(m) || m === supId };
+    const ie = imp.get(m) || { i: 0, e: 0 };
+    return { meter: m, sup: m === supId, kwh: [...mp.values()].reduce((a, b) => a + b, 0), importa: ie.i, exporta: ie.e, dias: mp.size, hora: hora ? hora[0] : '', horasDistintas: horas.size, periodos: [...new Set(l.flatMap(r => r.pts || [r.pt]))].join(','), sumaPeriodos: l.some(r => r.sumaPeriodos), salto: jumps.includes(m), enLista: !ids.size || ids.has(m) || m === supId };
   }).sort((a, b) => b.kwh - a.kwh);
   const meters = new Set([...byMeter.keys(), ...s04.keys()]);
   return { days, months, monthsFrom, s05: byMeter.size, s04: s04.size, supS05: byMeter.has(supId), supS04: s04.has(supId), jumps: [...new Set(jumps)], meters: meters.size, detalle, unidad: U.unidad, unidadMotivo: U.motivo };
@@ -1345,7 +1351,7 @@ if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName,
 </script>
 <script>
 {
-const APP_VERSION = '1.19.2';
+const APP_VERSION = '1.19.3';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1481,7 +1487,7 @@ const job = {
     const after = this.snap(), b = this.before, secs = ((performance.now() - this.t0) / 1000).toFixed(1).replace('.', ',');
     const reps = {}; for (const p of info.parsed || []) { const r = p.report || '?'; reps[r] = (reps[r] || 0) + 1; }
     const errs = (info.parsed || []).filter(p => p.errors && p.errors.length);
-    const empty = (info.parsed || []).filter(p => !p.errors?.length && !p.rows.length && !Object.keys(p.topo || {}).length && !Object.keys(p.meterAttrs || {}).length && !/^S1[12]/.test(p.report));
+    const empty = (info.parsed || []).filter(p => !p.errors?.length && !p.rows.length && !(p.energy && p.energy.length) && !Object.keys(p.topo || {}).length && !Object.keys(p.meterAttrs || {}).length && !/^S1[12]/.test(p.report));
     const li = this.carry.splice(0), soloDescarga = li.length && !(info.n || 0) && !(info.parsed || []).length;
     if (!soloDescarga) li.push(`<b>${info.n || 0} ${(info.n || 0) === 1 ? 'archivo leído' : 'archivos leídos'}</b>${Object.keys(reps).length ? ' · ' + Object.entries(reps).sort().map(([r, n]) => `${esc(r === '?' ? 'otros' : r)}: ${n}`).join(' · ') : ''}`);
     if (info.rejected) li.push(`<span class="w">${info.rejected} archivos rechazados por ser de otro concentrador</span>`);
@@ -2522,6 +2528,8 @@ function renderEnergia() {
     <div><span class="small mute">Contadores con dato</span><b>${val.length ? Math.round(val.reduce((s, r) => s + r.n, 0) / val.length) : 0} de ${known}</b><span class="small mute">${inc ? `${inc} ${enMode === 'dia' ? 'días' : 'meses'} incompletos` : 'completo'}</span></div></div>`;
   if (enMode === 'mes' && b.monthsFrom === 'S05') h += '<p class="small note">No hay S04 del supervisor: los meses se han calculado sumando los cierres diarios S05 (solo los días disponibles).</p>';
   if (b.unidad) h += `<p class="small mute" style="margin:8px 0 0">Registros de energía leídos en <b>${b.unidad}</b>: ${esc(b.unidadMotivo || '')}.</p>`;
+  const autoc = (b.detalle || []).filter(d => !d.sup && d.exporta > 0.5);
+  if (autoc.length) h += `<p class="small">Autoconsumo: <b>${autoc.length} ${autoc.length === 1 ? 'contador vierte' : 'contadores vierten'} ${kwh(autoc.reduce((s, d) => s + d.exporta, 0))} kWh</b> a la red en estos días (${autoc.map(d => esc(d.meter)).join(', ')}). Esa energía la consumen los vecinos sin pasar por el supervisor, así que se resta de la suma de contadores.</p>`;
   if (b.jumps.length) h += `<p class="small mute">Se han descartado saltos de registro (posible cambio de contador) en: ${b.jumps.slice(0, 8).map(esc).join(', ')}${b.jumps.length > 8 ? '…' : ''}.</p>`;
   h += `<div class="prof" id="en-chart" style="height:320px"><svg aria-label="Energía del supervisor y de los contadores"></svg></div>
     <p class="small mute">Barras: energía del supervisor (oscuro) y suma de contadores (marrón). Puntos: diferencia en % (eje derecho); en gris claro los periodos con menos del 95 % de contadores con dato. Referencia orientativa en BT: hasta 8 % normal, 8–15 % alta, más de 15 % muy alta; negativo indica que los contadores suman más que el supervisor (revisa el supervisor o datos duplicados).</p>
@@ -2539,6 +2547,7 @@ function renderEnergia() {
       if (supH && d.hora && d.hora !== supH) a.push(`<span class="warn-t">cierra a las ${esc(d.hora)} y el supervisor a las ${esc(supH)}</span>`);
       if (d.horasDistintas > 1) a.push('<span class="warn-t">horas de cierre variables</span>');
       if (d.sumaPeriodos) a.push('sin total: suma de periodos');
+      if (d.exporta > 0.5) a.push(`autoconsumo: vierte ${kwh(d.exporta)} kWh a la red (se restan)`);
       if (d.salto) a.push('<span class="warn-t">salto de registro descartado</span>');
       if (!d.dias) a.push('<span class="warn-t">sin días completos</span>');
       return a.join(' · ');
@@ -2547,14 +2556,14 @@ function renderEnergia() {
     const suma = b.detalle.filter(d => !d.sup && d.enLista).reduce((x, d) => x + d.kwh, 0);
     h += `<details class="box" style="margin-top:16px" ${conAviso ? 'open' : ''}><summary><b>Detalle por contador</b> · energía de cada uno en los días del S05${conAviso ? ` · <span class="warn-t">${conAviso} con avisos</span>` : ''}</summary>
       <p class="small mute">Supervisor ${kwh(supK)} kWh · suma de los contadores ${kwh(suma)} kWh en todos sus días con dato. Si el balance no es creíble, mira aquí: contadores con consumo enorme (otro supervisor o un suministro de otro trafo), cierres a otra hora, contadores que faltan o periodos sin total.</p>
-      <div class="scroll"><table class="stack"><thead><tr><th>Contador</th><th class="n">kWh</th><th class="n">% del supervisor</th><th class="n">Días</th><th>Hora de cierre</th><th>Periodos</th><th>Avisos</th></tr></thead><tbody>` +
-      b.detalle.map(d => `<tr${d.sup ? ' class="sel"' : ''}><td><b>${esc(d.meter)}</b></td><td class="n">${kwh(d.kwh)}</td><td class="n">${supK > 0 && !d.sup ? f1(d.kwh / supK * 100) + ' %' : '—'}</td><td class="n">${d.dias}</td><td>${esc(d.hora)}</td><td>${esc(d.periodos)}</td><td class="small">${avisos(d)}</td></tr>`).join('') + '</tbody></table></div>';
+      <div class="scroll"><table class="stack"><thead><tr><th>Contador</th><th class="n">Importada kWh</th><th class="n">Exportada kWh</th><th class="n">Neta kWh</th><th class="n">% del supervisor</th><th class="n">Días</th><th>Hora de cierre</th><th>Periodos</th><th>Avisos</th></tr></thead><tbody>` +
+      b.detalle.map(d => `<tr${d.sup ? ' class="sel"' : ''}><td><b>${esc(d.meter)}</b></td><td class="n">${kwh(d.importa)}</td><td class="n">${d.exporta > 0.5 ? kwh(d.exporta) : '—'}</td><td class="n">${kwh(d.kwh)}</td><td class="n">${supK > 0 && !d.sup ? f1(d.kwh / supK * 100) + ' %' : '—'}</td><td class="n">${d.dias}</td><td>${esc(d.hora)}</td><td>${esc(d.periodos)}</td><td class="small">${avisos(d)}</td></tr>`).join('') + '</tbody></table></div>';
     const faltan = knownMeters().filter(m => m !== cfg.sup && !b.detalle.some(d => d.meter === m));
     if (faltan.length) h += `<p class="small"><b>Contadores del centro sin ningún S05 (${faltan.length}):</b> ${faltan.slice(0, 30).map(esc).join(', ')}${faltan.length > 30 ? '…' : ''}</p>`;
     h += `<div class="row" style="justify-content:flex-end"><button type="button" id="en-csv2">Exportar detalle CSV</button></div></details>`;
   }
   out.innerHTML = h;
-  if ($('#en-csv2')) $('#en-csv2').onclick = () => saveFile(`energia_por_contador_${cfg.cnc}.csv`, 'contador;supervisor;kwh;dias;hora_cierre;periodos\n' + b.detalle.map(d => [d.meter, d.sup ? 'si' : '', d.kwh.toFixed(2), d.dias, d.hora, d.periodos].join(';')).join('\n'), 'Energía por contador');
+  if ($('#en-csv2')) $('#en-csv2').onclick = () => saveFile(`energia_por_contador_${cfg.cnc}.csv`, 'contador;supervisor;importada_kwh;exportada_kwh;neta_kwh;dias;hora_cierre;periodos\n' + b.detalle.map(d => [d.meter, d.sup ? 'si' : '', d.importa.toFixed(2), d.exporta.toFixed(2), d.kwh.toFixed(2), d.dias, d.hora, d.periodos].join(';')).join('\n'), 'Energía por contador');
   $('#en-csv').onclick = () => saveFile(`energia_${enMode === 'dia' ? 'diaria' : 'mensual'}_${cfg.cnc}.csv`, (enMode === 'dia' ? 'dia' : 'mes') + ';supervisor_kwh;contadores_kwh;diferencia_kwh;diferencia_pct;contadores_con_dato;contadores_total\n' + rows.map(r => [r.k, isNaN(r.sup) ? '' : r.sup.toFixed(1), r.cnt.toFixed(1), isNaN(r.dif) ? '' : r.dif.toFixed(1), isNaN(r.pct) ? '' : r.pct.toFixed(2), r.n, known].join(';')).join('\n'), 'Energía');
   const box = $('#en-chart'), svg = box.querySelector('svg');
   const draw = () => {
