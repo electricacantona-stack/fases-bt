@@ -5,6 +5,15 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.22.0 — 2026-12-11
+- Nueva pestaña **Panel** con todos los centros de la distribuidora y punto frontera elegidos, en tres vistas:
+  - **Carga por fase**: trafo, máximo y media de cada fase con su % del nominal, desequilibrio y estado (normal, carga alta, sobrecarga, desequilibrio).
+  - **Balance de energía**: pérdidas del último día, de los últimos 7 días y del último mes, autoconsumo y comparación con lo facturado.
+  - **Salud de los datos hasta ayer**: horas de S14 y cierre S05 del supervisor, contadores con cierre de ayer, días sin datos en la última semana, últimos datos y última descarga del agente.
+- Indicadores por estado, centros ordenados de peor a mejor; clic en un centro para abrirlo en su pestaña.
+- **«Qué hacer»** en cada centro: el proceso concreto para completar sus datos (tarea S14 del supervisor, S05 de todos los contadores, S02, revisar el envío FTP en el registro G15, repetir peticiones, kVA del trafo…) y **plan de tareas recomendado** para los concentradores.
+- **«Actualizar todos los centros»**: lee cada centro (carpeta del PC, agente o lo guardado) y recalcula sus resúmenes, que se guardan con el centro.
+
 ### v1.21.1 — 2026-12-11
 - Unidad de la energía: si no hay S14 del supervisor ni S05 de los contadores, se decide con el propio supervisor (un trafo no puede dar menos de 5 kWh/día). En PENELAS salía «1 kWh» al día en lugar de unos 850 kWh.
 - Si solo hay cierres del supervisor (ningún contador con S05/S04 esos días), ya no se muestra un 100 % de pérdidas: se enseña la energía del supervisor y se avisa de que faltan los cierres de los contadores.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.21.1">
+<meta name="version" content="1.22.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -70,6 +70,17 @@ select,input[type=text],input[type=number]{min-height:44px;padding:0 10px;border
 .dlist button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 tr.grp td{background:var(--panel2);font-weight:700;border-top:2px solid var(--ink)}
 .frchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px;margin-top:6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.kpi{border:1px solid var(--line);background:var(--panel);padding:10px 12px}
+.kpi b{display:block;font-size:26px;line-height:1.1}.kpi span{font-size:13px;color:var(--mute)}
+.kpi.ok b{color:var(--ok)}.kpi.par b{color:#b26b00}.kpi.no b{color:var(--red)}
+.mini{display:flex;flex-direction:column;gap:3px;min-width:150px}
+.mini div{display:grid;grid-template-columns:22px 1fr 64px;align-items:center;gap:6px;font-size:12px}
+.mini .tr{height:9px;background:var(--panel2);position:relative}.mini .tr i{position:absolute;left:0;top:0;bottom:0}
+.mini .tr s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--red)}
+tr.pnrow{cursor:pointer}tr.pnrow:hover td{background:var(--panel2)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.dot.ok{background:var(--ok)}.dot.par{background:#e09a00}.dot.no{background:var(--red)}.dot.opt{background:#b9bec7}
 .ftpcard{border:1px solid var(--line);background:var(--panel);padding:14px 16px;margin:12px 0}
 .ftpcard.sel{border-color:var(--ink);border-width:2px}
 .ftpcard h3{margin:0}
@@ -94,7 +105,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.21.1</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.22.0</span></h1>
   <form id="gh-form" autocomplete="on">
     <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
@@ -114,7 +125,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.21.1</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.22.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -136,7 +147,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
   <label for="f-sel" class="small mute">Punto frontera</label><select id="f-sel" aria-label="Punto frontera"></select>
   <span class="small mute" id="d-info"></span>
 </div></div><div class="wrap">
-  <a href="#guia">1. Qué pedir</a><a href="#centros">2. Centros</a><a href="#datos">3. Cargar datos</a><a href="#fases">4. Fases</a><a href="#energia">5. Energía</a><a href="#equilibrado">6. Equilibrado</a><a href="#salidas">7. Salidas BT</a><a href="#topologia">8. Topología PRIME</a><a href="#ftp">FTP</a><a href="#usuarios" id="nav-usuarios" hidden>Usuarios</a>
+  <a href="#panel">Panel</a><a href="#guia">1. Qué pedir</a><a href="#centros">2. Centros</a><a href="#datos">3. Cargar datos</a><a href="#fases">4. Fases</a><a href="#energia">5. Energía</a><a href="#equilibrado">6. Equilibrado</a><a href="#salidas">7. Salidas BT</a><a href="#topologia">8. Topología PRIME</a><a href="#ftp">FTP</a><a href="#usuarios" id="nav-usuarios" hidden>Usuarios</a>
 </div>
 <div class="ctbar" id="ctbar" hidden><div class="wrap">
   <span class="small mute">Centro</span>
@@ -225,6 +236,12 @@ tr.sel td{background:rgba(200,30,30,.06)}
 .warn-t{color:var(--red);font-size:13px;font-weight:400}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{min-height:36px;padding:0 10px;font-size:14px}
 </style>
+<section class="view band" id="v-panel"><div class="wrap">
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px"><h2 style="margin:0" id="pn-title">Panel de centros</h2>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="row" id="pn-sub" role="tablist" aria-label="Vista del panel"><button type="button" class="pri" data-pn="carga">Carga por fase</button><button type="button" data-pn="balance">Balance de energía</button><button type="button" data-pn="salud">Salud de los datos</button></div>
+    <button type="button" id="pn-upd">Actualizar todos los centros</button></div></div>
+  <div id="pn-out"></div>
+</div></section>
 <section class="view band" id="v-centros"><div class="wrap">
   <h2 style="margin:0 0 6px">Distribuidoras y puntos frontera</h2>
   <p class="small mute" style="margin-top:0">Primero la distribuidora; dentro, sus puntos frontera (con su equipo de medida) y, colgando de cada uno, sus centros de transformación. Arriba, en la barra oscura, eliges qué distribuidora y punto frontera ves en toda la aplicación.</p>
@@ -508,7 +525,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.21.1</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.22.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1473,7 +1490,7 @@ function parseFacturacion(sheets) {
 </script>
 <script>
 {
-const APP_VERSION = '1.21.1';
+const APP_VERSION = '1.22.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1523,12 +1540,13 @@ function mergeCfg(c) {
 }
 
 // ---- Rutas por hash ----
-const VIEWS = ['guia', 'centros', 'datos', 'fases', 'energia', 'equilibrado', 'salidas', 'topologia', 'ftp', 'usuarios'];
+const VIEWS = ['panel', 'guia', 'centros', 'datos', 'fases', 'energia', 'equilibrado', 'salidas', 'topologia', 'ftp', 'usuarios'];
 function route() {
   const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'guia';
   VIEWS.forEach(x => $('#v-' + x).classList.toggle('on', x === v));
   document.querySelectorAll('.tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (v === 'ftp' && typeof renderFtp === 'function') renderFtp(true);
+  if (v === 'panel' && typeof renderPanel === 'function') renderPanel();
   const bar = document.getElementById('ctbar');
   if (bar) { bar.hidden = !CT_VIEWS.includes(v); if (!bar.hidden && typeof renderCtBar === 'function') renderCtBar(); }
 }
@@ -1959,6 +1977,200 @@ function ctFormRed(c) {
   fill(c ? c.fronteraId : SEL.fr);
   $('#ct-dist').onchange = () => fill('');
 }
+// ---- Resúmenes de cada centro para el panel (v1.22.0) ----
+// Se guardan en centro.resumen al analizar el centro: carga por fase, balance de energía y salud de los datos.
+function guardaResumen(ctr, parte, completo) {
+  const nuevo = completo ? parte : Object.assign({}, ctr.resumen || {}, parte);
+  if (JSON.stringify(nuevo) === JSON.stringify(ctr.resumen || {})) return;
+  ctr.resumen = nuevo;
+  if (!RO) saveCentros();
+}
+const kdLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Salud de los datos hasta el día anterior: supervisor (S14 por horas y S05) y cierres diarios de los contadores
+function saludDatos() {
+  if (!cfg.cnc || !parsed.length) return null;
+  const ayerD = new Date(); ayerD.setDate(ayerD.getDate() - 1); const kA = kdLocal(ayerD);
+  const dias7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(ayerD); d.setDate(d.getDate() - i); return kdLocal(d); });
+  const sup = cfg.sup, horas = new Map(), cierres = new Map(), s02 = new Map(), corr = new Map();
+  let ultS14 = '', ultS05 = '', ultS05c = '';
+  for (const p of parsed) {
+    for (const r of p.rows || []) if (r.meter !== sup) { const k = dayKey(r.t); if (!isNaN(r.ai) || !isNaN(r.pimp)) { if (!s02.has(k)) s02.set(k, new Set()); s02.get(k).add(r.meter); } if (r.i.some(x => !isNaN(x))) { if (!corr.has(k)) corr.set(k, new Set()); corr.get(k).add(r.meter); } }
+    for (const r of p.rows || []) if (r.meter === sup && (!isNaN(r.v[0]) || !isNaN(r.i[0]))) { const k = dayKey(r.t); if (!horas.has(k)) horas.set(k, new Set()); horas.get(k).add(Math.floor(((r.t % 1440) + 1440) % 1440 / 60)); if (k > ultS14) ultS14 = k; }
+    for (const e of p.energy || []) if (e.rep === 'S05' && !isNaN(e.t)) { const k = dayKey(e.t - 1); if (!cierres.has(k)) cierres.set(k, new Set()); cierres.get(k).add(e.meter); if (e.meter === sup) { if (k > ultS05) ultS05 = k; } else if (k > ultS05c) ultS05c = k; }
+  }
+  const vistos = new Set(knownMeters()); for (const st of cierres.values()) for (const m of st) if (m !== sup) vistos.add(m);
+  const total = vistos.size, cA = cierres.get(kA) || new Set(), nA = [...cA].filter(m => m !== sup).length;
+  const tiene = (mapa, k, m) => (mapa.get(k) || new Set()).has(m);
+  return { calc: new Date().toISOString().slice(0, 16), ayer: kA, contadores: total, supervisor: sup || '',
+    s14Horas: (horas.get(kA) || new Set()).size, s05Sup: cA.has(sup), s05Cont: nA,
+    diasSinS14: dias7.filter(k => !(horas.get(k) || new Set()).size).length,
+    diasSinS05Sup: dias7.filter(k => !tiene(cierres, k, sup)).length,
+    diasSinS05Cont: dias7.filter(k => ![...(cierres.get(k) || [])].some(m => m !== sup)).length,
+    s02Cont: (s02.get(kA) || new Set()).size, corrCont: (corr.get(kA) || new Set()).size,
+    s14Sup7: dias7.some(k => (horas.get(k) || new Set()).size), s02Algun: [...s02.values()].some(x => x.size), corrAlgun: [...corr.values()].some(x => x.size),
+    sinCierre: (() => { const t = [...vistos].filter(m => !cA.has(m)); return t.length <= 12 ? t : t.slice(0, 12).concat(['…']); })(),
+    ultS14, ultS05, ultS05c, archivos: parsed.length };
+}
+function actualizarSalud() { const c = ctOf(cfg.cnc), s = c ? saludDatos() : null; if (c && s) guardaResumen(c, { salud: s }); }
+// Estado de cada pantalla del panel: ['ok'|'par'|'no'|'opt', texto]
+function estadoCarga(c) {
+  const g = (c.resumen || {}).carga; if (!g) return ['opt', 'sin datos'];
+  if (!g.inom) return ['opt', 'falta kVA'];
+  const m = Math.max(...g.fases.map(f => f.max)) / g.inom * 100;
+  return m > 100 ? ['no', 'sobrecarga'] : m >= 80 ? ['par', 'carga alta'] : g.desequilibrio > 25 ? ['par', 'desequilibrio'] : ['ok', 'normal'];
+}
+function estadoBalance(c) {
+  const b = (c.resumen || {}).balance; if (!b) return ['opt', 'sin datos'];
+  if (b.soloSupervisor) return ['opt', 'faltan contadores'];
+  const p = b.d7 && b.d7.pct != null ? b.d7.pct : b.ultimo ? b.ultimo.pct : null;
+  if (p == null) return ['opt', 'sin datos'];
+  return lossLevel(p);
+}
+function estadoSalud(c) {
+  const s = (c.resumen || {}).salud, a = agEstadoCnc(c.cnc);
+  if (!s) return a ? ['par', 'sin analizar'] : ['opt', 'sin datos'];
+  const ayerD = new Date(); ayerD.setDate(ayerD.getDate() - 1);
+  if (s.ayer !== kdLocal(ayerD)) return ['par', 'resumen antiguo'];
+  const pc = s.contadores ? s.s05Cont / s.contadores : 0;
+  if (!s.s05Sup && !s.s14Horas && !s.s05Cont) return ['no', 'sin datos de ayer'];
+  if (s.s14Horas < 20 || !s.s05Sup || pc < 0.8) return ['par', 'datos incompletos'];
+  return pc >= 0.95 && s.s14Horas >= 23 ? ['ok', 'completo'] : ['par', 'casi completo'];
+}
+function agEstadoCnc(cnc) { const e = AG.ok && AG.info && AG.info.estado && AG.info.estado.concentradores; return e ? e[cnc] || null : null; }
+// Qué hacer con un centro para completar sus datos: lista de procesos concretos
+function queHacer(c) {
+  const s = (c.resumen || {}).salud, a = agEstadoCnc(c.cnc), out = [];
+  if (!s) return ['Pulsa «Actualizar todos los centros» (o abre el centro) para analizar sus datos.'];
+  const ayerD = new Date(); ayerD.setDate(ayerD.getDate() - 1);
+  if (s.ayer !== kdLocal(ayerD)) out.push('Análisis antiguo: pulsa «Actualizar todos los centros» para revisarlo con lo descargado hoy.');
+  const nada = !s.s05Sup && !s.s14Horas && !s.s05Cont && !s.s02Cont;
+  if (nada) out.push('<b>No ha llegado nada de ayer.</b> Revisa que el concentrador envía al FTP: en su registro (G15) busca «FTP: Put failed» o «Couldn\'t send file». Cuando funcione, pide de nuevo los días que faltan con una petición por fechas.');
+  if (!s.s14Sup7) out.push('<b>El supervisor no envía S14.</b> Crea en el concentrador una tarea diaria (de madrugada) de <b>S14 del supervisor ' + esc(s.supervisor || '') + '</b> con el día anterior y envío al FTP. Sin él no hay tensión ni corriente por fase: ni fases, ni carga.');
+  else if (!nada && s.s14Horas < 23) out.push(`S14 del supervisor incompleto ayer (${s.s14Horas} de 24 h): repite la petición S14 de ayer.`);
+  if (!s.s05Sup && !nada) out.push('Añade el <b>supervisor</b> a la tarea diaria S05 (o pide su S05 de ayer): sin su cierre no hay balance de energía.');
+  const pc = s.contadores ? s.s05Cont / s.contadores : 0;
+  if (!nada && s.contadores && pc < 0.95) {
+    if (!s.s05Cont) out.push('<b>Ningún contador tiene cierre S05 de ayer.</b> Crea una tarea diaria S05 a <b>todos los contadores</b> (00:10, día anterior) con envío al FTP.');
+    else out.push(`Faltan los cierres S05 de ayer de ${s.contadores - s.s05Cont} contadores${(s.sinCierre || []).length ? ' (' + s.sinCierre.map(esc).join(', ') + ')' : ''}: repíteles la petición S05; si fallan varios días seguidos, revisa su comunicación PLC en la topología (S11) y su nivel/repetidor.`);
+  }
+  if (!s.s02Algun && !s.corrAlgun) out.push('No hay carga de los contadores: programa una tarea diaria <b>S02 (curva horaria)</b> de todos los contadores con el día anterior. Sirve para el reparto de carga entre fases y para ver quién carga cada fase.');
+  if (!(c.kva > 0)) out.push('Pon la <b>potencia del trafo (kVA)</b> en «2. Centros» para ver el % de carga de cada fase.');
+  if (a && a.ultima_descarga) { const h = (Date.now() - new Date(a.ultima_descarga).getTime()) / 3600000; if (h > 36) out.push(`El agente no descarga nada nuevo de este concentrador desde hace ${Math.round(h / 24)} días: revisa el envío al FTP del concentrador.`); }
+  return out.length ? out : ['Nada: datos completos.'];
+}
+const PLAN_TAREAS = [
+  ['S05 cierre diario', 'Todos los contadores y el supervisor', 'Diaria, 00:10 · día anterior', 'Balance de energía diario'],
+  ['S02 curva horaria', 'Todos los contadores', 'Diaria, 03:00 · día anterior', 'Carga de cada contador por hora: reparto entre fases'],
+  ['S14 perfil de tensión y corriente', 'Supervisor (y contadores que lo admitan)', 'Diaria, 04:00 · día anterior', 'Fases (tensión) y carga por fase del trafo'],
+  ['S01 valores instantáneos', 'Todos los contadores y el supervisor, en la misma tarea', 'Cada hora durante 7–14 días (campaña), después desactivar', 'Fases cuando los contadores no dan S14'],
+  ['S04 cierre mensual', 'Todos los contadores y el supervisor', 'Mensual, día 1 · 02:00', 'Balance mensual y comparación con la facturación'],
+  ['S11 topología PRIME', 'Concentrador', 'Semanal', 'Árbol PRIME, nivel y repetidores de cada contador'],
+  ['S06 parámetros', 'Todos los contadores', 'Mensual', 'Modelo, potencia y datos de cada contador']
+];
+let pnVista = 'carga';
+try { pnVista = localStorage.getItem('fasesBT.panel') || 'carga'; } catch (e) {}
+const dot = e => `<span class="dot ${e[0]}"></span>${esc(e[1])}`;
+const fmtD = k => k ? `${k.slice(8, 10)}/${k.slice(5, 7)}` : '—';
+function renderPanel() {
+  const out = $('#pn-out'); if (!out) return;
+  document.querySelectorAll('#pn-sub button').forEach(b => b.classList.toggle('pri', b.dataset.pn === pnVista));
+  const d = distDe(SEL.dist), f = SEL.fr ? frDe(SEL.fr) : null;
+  $('#pn-title').textContent = 'Panel de centros' + (d ? ' · ' + d.nombre : '') + (f ? ' · ' + f.nombre : '');
+  const cts = centrosVis().sort((a, b) => a.nombre.localeCompare(b.nombre));
+  if (!cts.length) { out.innerHTML = '<p class="note">No hay centros en esta selección. Créalos en «2. Centros».</p>'; return; }
+  const est = pnVista === 'carga' ? estadoCarga : pnVista === 'balance' ? estadoBalance : estadoSalud;
+  const E = cts.map(c => [c, est(c)]), cuenta = k => E.filter(x => x[1][0] === k).length;
+  const kp = (n, t, cl) => `<div class="kpi ${cl}"><b>${n}</b><span>${t}</span></div>`;
+  let h = `<div class="kpis">${kp(cts.length, 'centros', '')}${kp(cuenta('ok'), pnVista === 'salud' ? 'con datos completos' : 'normales', 'ok')}${kp(cuenta('par'), pnVista === 'carga' ? 'carga alta o desequilibrio' : pnVista === 'balance' ? 'pérdidas altas o contadores > supervisor' : 'con datos incompletos', 'par')}${kp(cuenta('no'), pnVista === 'carga' ? 'en sobrecarga' : pnVista === 'balance' ? 'pérdidas muy altas' : 'sin datos de ayer', 'no')}${kp(cuenta('opt'), 'sin datos suficientes', '')}</div>`;
+  const orden = { no: 0, par: 1, ok: 2, opt: 3 };
+  E.sort((a, b) => orden[a[1][0]] - orden[b[1][0]] || a[0].nombre.localeCompare(b[0].nombre));
+  const nombre = c => `<b>${esc(c.nombre)}</b><br><span class="small mute">${esc(c.cnc)}${frDe(c.fronteraId) && !SEL.fr ? ' · ' + esc(frDe(c.fronteraId).nombre) : ''}</span>`;
+  if (pnVista === 'carga') {
+    h += `<div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th>Estado</th><th class="n">Trafo</th><th>Máximo por fase (corriente y % del nominal)</th><th class="n">Desequilibrio</th><th>Periodo</th></tr></thead><tbody>` + E.map(([c, e]) => {
+      const g = (c.resumen || {}).carga;
+      if (!g) return `<tr class="pnrow" data-pnc="${esc(c.cnc)}" data-pnv="fases"><td>${nombre(c)}</td><td>${dot(e)}</td><td class="n">${c.kva ? esc(c.kva) + ' kVA' : '—'}</td><td colspan="3" class="small mute">Abre el centro para calcular su carga (hace falta el S14 del supervisor o la corriente de los contadores).</td></tr>`;
+      const sc = Math.max(g.inom * 1.1, ...g.fases.map(x => x.max)) || 1;
+      const mini = `<div class="mini">${PH.map((p, q) => { const x = g.fases[q], pc = g.inom ? Math.round(x.max / g.inom * 100) : null; return `<div><span class="ph ${p}" style="font-size:11px">${p}</span><span class="tr"><i style="width:${(x.max / sc * 100).toFixed(1)}%;background:${PHC[p]};opacity:.45"></i><i style="width:${(x.media / sc * 100).toFixed(1)}%;background:${PHC[p]}"></i>${g.inom ? `<s style="left:${(g.inom / sc * 100).toFixed(1)}%"></s>` : ''}</span><span>${f1(x.max)} A${pc != null ? ` · ${pc} %` : ''}</span></div>`; }).join('')}</div>`;
+      return `<tr class="pnrow" data-pnc="${esc(c.cnc)}" data-pnv="fases"><td>${nombre(c)}</td><td>${dot(e)}</td><td class="n">${g.kva ? g.kva + ' kVA<br><span class="small mute">' + f1(g.inom) + ' A/fase</span>' : '<span class="warn-t small">falta kVA</span>'}</td><td>${mini}</td><td class="n">${f1(g.desequilibrio)} %</td><td class="small">${esc(g.desde)} – ${esc(g.hasta)}<br><span class="mute">${g.src === 'supervisor' ? 'supervisor' : 'suma de contadores'}</span></td></tr>`;
+    }).join('') + '</tbody></table></div><p class="small mute">Barra clara: máximo; oscura: media; raya roja: corriente nominal del trafo. Estado: sobrecarga si alguna fase pasa del 100 % del nominal; carga alta desde el 80 %; desequilibrio si una fase se aparta más del 25 % de la media.</p>';
+  } else if (pnVista === 'balance') {
+    h += `<div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th>Estado</th><th class="n">Último día</th><th class="n">Últimos 7 días · supervisor / contadores</th><th class="n">Pérdidas 7 días</th><th class="n">Último mes</th><th class="n">Facturado último mes</th></tr></thead><tbody>` + E.map(([c, e]) => {
+      const b = (c.resumen || {}).balance, fk = Object.keys(c.facturacion || {}).sort().pop(), fm = fk ? c.facturacion[fk] : null, sm = fk ? supMes(c, fk) : null;
+      const fact = fm ? `${kwh(fm.kwh)} kWh · ${fmtK(fk)}${sm && sm.sup > 0 ? `<br><span class="small">${f1((sm.sup - fm.kwh) / sm.sup * 100)} % frente al supervisor</span>` : '<br><span class="small mute">sin supervisor de ese mes</span>'}` : '—';
+      if (!b) return `<tr class="pnrow" data-pnc="${esc(c.cnc)}" data-pnv="energia"><td>${nombre(c)}</td><td>${dot(e)}</td><td colspan="4" class="small mute">Abre el centro para calcular su balance (hacen falta los S05 del supervisor y de los contadores).</td><td class="n small">${fact}</td></tr>`;
+      if (b.soloSupervisor) return `<tr class="pnrow" data-pnc="${esc(c.cnc)}" data-pnv="energia"><td>${nombre(c)}</td><td>${dot(e)}</td><td colspan="4" class="small">Solo hay cierres del supervisor: faltan los S05 de los contadores.</td><td class="n small">${fact}</td></tr>`;
+      const pill = p => p == null || isNaN(p) ? '—' : `<span class="st ${lossLevel(p)[0]}" style="font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px">${f1(p)} %</span>`;
+      return `<tr class="pnrow" data-pnc="${esc(c.cnc)}" data-pnv="energia"><td>${nombre(c)}</td><td>${dot(e)}</td>
+        <td class="n">${b.ultimo ? pill(b.ultimo.pct) + `<br><span class="small mute">${fmtD(b.ultimo.k)} · ${b.ultimo.n} de ${b.contadores}</span>` : '—'}</td>
+        <td class="n">${b.d7 ? `${kwh(b.d7.sup)} / ${kwh(b.d7.cnt)} kWh<br><span class="small mute">${fmtD(b.d7.desde)} – ${fmtD(b.d7.hasta)} · ${b.d7.dias} días</span>` : '—'}</td>
+        <td class="n">${b.d7 ? pill(b.d7.pct) : '—'}${b.autoconsumo ? `<br><span class="small mute">${b.autoconsumo} con autoconsumo</span>` : ''}</td>
+        <td class="n">${b.mes ? pill(b.mes.pct) + `<br><span class="small mute">${fmtK(b.mes.k)}${b.mes.fuente === 'S05' ? ' (S05)' : ''}</span>` : '—'}</td>
+        <td class="n small">${fact}</td></tr>`;
+    }).join('') + '</tbody></table></div><p class="small mute">Pérdidas = (supervisor − suma de contadores) / supervisor. Orientativo en BT: hasta 8 % normal, 8–15 % alta, más de 15 % muy alta; negativo indica que los contadores suman más que el supervisor.</p>';
+  } else {
+    const ayerD = new Date(); ayerD.setDate(ayerD.getDate() - 1); const kA = kdLocal(ayerD);
+    h += `<p class="small" style="margin:0 0 8px">Datos recibidos <b>hasta ayer (${fmtD(kA)})</b>. ${AG.ok ? 'La última descarga del agente de este PC se lee al momento; el resto, del último análisis de cada centro.' : 'Vincula el agente de este PC para ver también la última descarga del FTP.'}</p>`;
+    h += `<details class="box" style="margin:0 0 12px"><summary><b>Plan de tareas recomendado para cada concentrador</b> · lo que necesita la aplicación para tener los datos completos cada día</summary>
+      <div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Informe</th><th>A quién</th><th>Cuándo</th><th>Para qué</th></tr></thead><tbody>${PLAN_TAREAS.map(t => `<tr><td><b>${t[0]}</b></td><td>${t[1]}</td><td>${t[2]}</td><td class="small">${t[3]}</td></tr>`).join('')}</tbody></table></div>
+      <ul class="small" style="margin:8px 0 0;padding-left:18px">
+        <li><b>Todas con envío al FTP</b> y repartidas en la madrugada para no saturar el PLC; evita la hora a la que se reinicia el router del CT.</li>
+        <li><b>Cada mañana</b>: este panel, vista «Salud de los datos», tras la descarga del agente. Los centros en rojo o ámbar, al principio de la lista, dicen qué falta.</li>
+        <li><b>Si falta un día</b>: petición asíncrona por rango de fechas (S05, S02 o S14) en el concentrador; el agente lo descarga en la siguiente pasada.</li>
+        <li><b>Si no llega nada de un CT</b>: registro G15 del concentrador («FTP: Put failed», «Ethernet link lost») y conexión del router o la SIM.</li>
+        <li><b>Contadores que fallan varios días</b>: topología S11 (nivel, repetidor, desconexiones); suelen ser los más lejanos.</li>
+        <li><b>Una vez al mes</b>: comprueba que el plan de tareas está activo en todos los concentradores (después de una actualización o un cambio de equipo se pierde a veces).</li></ul></details>`;
+    h += `<div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th>Estado</th><th class="n">Supervisor ayer · S14</th><th class="n">Supervisor ayer · S05</th><th class="n">Contadores con cierre ayer (S05)</th><th class="n">Días sin datos (últimos 7)</th><th>Últimos datos</th><th>Agente</th><th>Qué hacer</th></tr></thead><tbody>` + E.map(([c, e]) => {
+      const s = (c.resumen || {}).salud, a = agEstadoCnc(c.cnc), actual = s && s.ayer === kA;
+      const ag_ = a ? `${a.archivos || 0} archivos${a.ultima_descarga ? '<br><span class="small mute">último ' + esc(fmtIso(a.ultima_descarga)) + '</span>' : ''}${a.ultimo_dia ? '<br><span class="small mute">datos hasta ' + esc(a.ultimo_dia.slice(6, 8) + '/' + a.ultimo_dia.slice(4, 6)) + '</span>' : ''}` : '<span class="mute">—</span>';
+      const qh = `<td class="small" style="min-width:260px"><ul style="margin:0;padding-left:16px">${queHacer(c).map(x => `<li>${x}</li>`).join('')}</ul></td>`;
+      if (!s) return `<tr class="pnrow" data-pnc="${esc(c.cnc)}" data-pnv="datos"><td>${nombre(c)}</td><td>${dot(e)}</td><td colspan="5" class="small mute">Sin analizar: pulsa «Actualizar todos los centros» o abre el centro.</td><td class="small">${ag_}</td>${qh}</tr>`;
+      const ok = (v, good) => `<span class="${good ? 'ok' : 'warn-t'}">${v}</span>`;
+      const pc = s.contadores ? Math.round(s.s05Cont / s.contadores * 100) : 0;
+      return `<tr class="pnrow" data-pnc="${esc(c.cnc)}" data-pnv="datos"><td>${nombre(c)}</td><td>${dot(e)}${!actual ? `<br><span class="small mute">analizado con datos del ${fmtD(s.ayer)}</span>` : ''}</td>
+        <td class="n">${actual ? ok(s.s14Horas + ' de 24 h', s.s14Horas >= 23) : '—'}</td>
+        <td class="n">${actual ? ok(s.s05Sup ? 'sí' : 'no', s.s05Sup) : '—'}</td>
+        <td class="n">${actual ? ok(`${s.s05Cont} de ${s.contadores} (${pc} %)`, pc >= 95) : '—'}</td>
+        <td class="n small">S14 sup.: ${ok(s.diasSinS14, !s.diasSinS14)} · S05 sup.: ${ok(s.diasSinS05Sup, !s.diasSinS05Sup)} · S05 cont.: ${ok(s.diasSinS05Cont, !s.diasSinS05Cont)}</td>
+        <td class="small">S14 ${fmtD(s.ultS14)} · S05 sup. ${fmtD(s.ultS05)} · S05 cont. ${fmtD(s.ultS05c)}</td>
+        <td class="small">${ag_}</td>${qh}</tr>`;
+    }).join('') + '</tbody></table></div><p class="small mute">Completo: el supervisor tiene al menos 23 horas de S14 y su cierre S05 de ayer, y al menos el 95 % de los contadores tiene su cierre de ayer. Incompleto: menos de 20 horas, sin cierre del supervisor o menos del 80 % de los contadores.</p>';
+  }
+  const viejos = cts.filter(c => { const r = c.resumen || {}; return !r.carga && !r.balance && !r.salud; }).length;
+  if (viejos) h += `<p class="note small">${viejos} ${viejos === 1 ? 'centro no tiene' : 'centros no tienen'} resumen todavía. Pulsa «Actualizar todos los centros»: se leen uno a uno (de su carpeta, del agente o de lo guardado) y se calculan sus resúmenes.</p>`;
+  out.innerHTML = h;
+}
+document.querySelectorAll('#pn-sub button').forEach(b => b.onclick = () => { pnVista = b.dataset.pn; try { localStorage.setItem('fasesBT.panel', pnVista); } catch (e) {} renderPanel(); });
+$('#pn-out').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-pnc]'); if (!tr) return;
+  const vista = tr.dataset.pnv;
+  location.hash = vista;
+  verCentro(tr.dataset.pnc).then(() => { if (location.hash !== '#' + vista) location.hash = vista; });
+});
+// Lee todos los centros de la selección (lo más reciente: carpeta del PC o agente; si no, lo guardado) para calcular sus resúmenes
+$('#pn-upd').onclick = async () => {
+  const btn = $('#pn-upd'), volver = cfg.cnc, l = centrosVis().sort((a, b) => a.nombre.localeCompare(b.nombre));
+  btn.disabled = true;
+  try {
+    let i = 0;
+    for (const c of l) {
+      i++; btn.textContent = `Actualizando ${i} de ${l.length}…`;
+      memoria.delete(c.cnc);
+      if (c.cnc === cfg.cnc) { guardarMemoria(); memoria.delete(c.cnc); }
+      try {
+        if (FH.names[c.id] && !FH.names[c.id].sesion) await loadFromHandle(c);
+        else if ((agDir(carpetaDe(c.cnc)) || {}).archivos > 0) await loadFromAgent(c.cnc);
+        else if (PAQ.local.has(c.cnc) || PAQ.gh.has(c.cnc)) await abrirPaquete(c.cnc);
+        else continue;
+        if (cfg.cnc === c.cnc) { renderEnergia(); renderCarga(); actualizarSalud(); }
+      } catch (er) { /* sigue con el siguiente */ }
+    }
+    if (volver && volver !== cfg.cnc) await verCentro(volver);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Actualizar todos los centros';
+    try { $('#job-close').click(); } catch (e) {}
+    location.hash = 'panel'; renderPanel();
+  }
+};
 function renderCentros() {
   const out = $('#ct-out'); if (!out) return;
   renderRed();
@@ -2790,7 +3002,7 @@ function energyData() {
   const b = energyBalance(parsed, cfg.sup, knownMeters().concat(cfg.sup));
   enCache = { key, b };
   const ctr = ctOf(cfg.cnc), lastM = b.months.filter(x => !isNaN(x.pct)).pop();
-  if (ctr && !RO) {
+  if (ctr) {
     // Energía mensual del supervisor y de los contadores, para compararla con la facturada sin abrir el centro
     const meses = Object.assign({}, (ctr.resumen || {}).meses);
     for (const m of b.months) if (!isNaN(m.sup)) {
@@ -2798,8 +3010,18 @@ function energyData() {
       meses[m.k] = { sup: Math.round(m.sup), cnt: Math.round(m.cnt), n: m.n, fuente: b.monthsFrom, dias };
     }
     const keep = Object.keys(meses).sort().slice(-24), mm = {}; keep.forEach(k => mm[k] = meses[k]);
-    const nuevo = Object.assign({}, ctr.resumen || {}, lastM ? { perdidas_mes: lastM.k, perdidas_pct: Math.round(lastM.pct * 10) / 10 } : {}, { meses: mm });
-    if (JSON.stringify(nuevo) !== JSON.stringify(ctr.resumen || {})) { ctr.resumen = nuevo; saveCentros(); }
+    // Resumen del balance para el panel: último día, últimos 7 días y último mes
+    const dd = b.days.filter(d => !isNaN(d.sup) && d.n > 0), ult = dd[dd.length - 1], u7 = dd.slice(-7);
+    const s7 = u7.reduce((o, d) => ({ sup: o.sup + d.sup, cnt: o.cnt + d.cnt }), { sup: 0, cnt: 0 });
+    const kn = Math.max(knownMeters().length, (b.detalle || []).filter(d => !d.sup).length, 1), r1 = x => Math.round(x * 10) / 10;
+    const balance = { calc: new Date().toISOString().slice(0, 16), contadores: kn, unidad: b.unidad || '',
+      ultimo: ult ? { k: ult.k, sup: Math.round(ult.sup), cnt: Math.round(ult.cnt), pct: r1(ult.pct), n: ult.n } : null,
+      d7: u7.length ? { desde: u7[0].k, hasta: u7[u7.length - 1].k, dias: u7.length, sup: Math.round(s7.sup), cnt: Math.round(s7.cnt), pct: s7.sup > 0 ? r1((s7.sup - s7.cnt) / s7.sup * 100) : null, nmin: Math.min(...u7.map(d => d.n)) } : null,
+      mes: lastM ? { k: lastM.k, pct: r1(lastM.pct), fuente: b.monthsFrom } : null,
+      autoconsumo: (b.detalle || []).filter(d => !d.sup && d.exporta > 0.5).length,
+      soloSupervisor: !b.days.some(d => d.n > 0) };
+    const nuevo = Object.assign({}, ctr.resumen || {}, lastM ? { perdidas_mes: lastM.k, perdidas_pct: Math.round(lastM.pct * 10) / 10 } : {}, { meses: mm, balance });
+    guardaResumen(ctr, nuevo, true);
   }
   return b;
 }
@@ -3026,6 +3248,12 @@ function renderCarga() {
   const level = pct => pct > 100 ? ['no', 'Sobrecarga'] : pct >= 80 ? ['par', 'Carga alta'] : ['ok', 'Normal'];
   const scale = Math.max(inom * 1.1, ...stats.map(s => s.max)) || 1;
   const meanAll = (stats[0].mean + stats[1].mean + stats[2].mean) / 3;
+  if (ctr) {
+    const r1 = x => Math.round(x * 10) / 10;
+    guardaResumen(ctr, { carga: { calc: new Date().toISOString().slice(0, 16), src, kva, inom: r1(inom), desde: fmtMin(pts[0][0]).slice(0, 10), hasta: fmtMin(pts[pts.length - 1][0]).slice(0, 10), lecturas: pts.length,
+      fases: stats.map((x, q) => ({ media: r1(x.mean), p95: r1(x.p95), max: r1(x.max), at: fmtMin(x.at), contadores: cnt[q] })), tri: ntri,
+      desequilibrio: meanAll ? r1(Math.max(...stats.map(x => Math.abs(x.mean - meanAll))) / meanAll * 100) : 0 } });
+  }
   let h = `<p class="small mute" style="margin-top:0">${src === 'supervisor' ? `Medido por el supervisor ${esc(cfg.sup)}` : 'Estimado sumando la corriente de los contadores según su fase (el supervisor no trae corriente)'} · ${pts.length} lecturas, ${fmtMin(pts[0][0]).slice(0, 10)} – ${fmtMin(pts[pts.length - 1][0]).slice(0, 10)}${inom ? ` · trafo ${kva} kVA = ${f1(inom)} A por fase` : ' · sin kVA del trafo: indícalo en «2. Centros» para ver el % de carga'}.</p><div class="load">`;
   h += PH.map((p, q) => {
     const s = stats[q], pct = inom ? s.max / inom * 100 : NaN, lv = inom ? level(pct) : null;
@@ -3076,7 +3304,7 @@ function lockRO() {
   document.querySelectorAll('select[data-ov], select[data-sal], select[data-merge], input[data-name], #s-num, #o-sup').forEach(x => x.disabled = true);
   document.querySelectorAll('.card[draggable]').forEach(x => x.draggable = false);
 }
-function renderAll() { renderAgent(); renderEnergia(); renderHeader(); renderFases(); renderEquil(); renderSalidas(); renderTopo(); renderCarga(); renderChecklist(); }
+function renderAll() { actualizarSalud(); renderAgent(); renderEnergia(); renderHeader(); renderFases(); renderEquil(); renderSalidas(); renderTopo(); renderCarga(); renderChecklist(); }
 
 function bars(L, unit, ref) {
   const mx = Math.max(...L, ...(ref || [0]), 1e-9);
