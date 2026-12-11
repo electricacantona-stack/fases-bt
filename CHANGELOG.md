@@ -5,6 +5,14 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.21.0 — 2026-12-11
+- **Energía facturada frente al supervisor** (pestaña «5. Energía»): se sube el Excel de facturación por CT (.xlsx, una fila por factura con «CT» y «ENERGIA FACTURADA», o la tabla resumen). Se lee en el navegador, sin librerías externas.
+- Cada CT del informe se asigna solo a su centro (por nombre, con «CT» y números romanos normalizados, p. ej. «CT FOZARA I» = «FOZARA 1», o por código de CT); lo que no cuadre se elige a mano y se recuerda. Se propone el mes de emisión y se puede cambiar.
+- Solo se guardan los totales por centro y mes (kWh, autoconsumo, nº de facturas y suministros); ni titulares, ni CUPS, ni importes. No se cuentan las facturas sustituidas por otra (rectificadas o anuladas).
+- Tabla por centro del mes elegido: facturado, supervisor, contadores de telegestión, diferencia supervisor − facturado (kWh y %) y total; avisa si el supervisor no tiene el mes completo. Exportable a CSV.
+- En la vista mensual del centro, barra verde «Facturado» y columnas de facturado y diferencia.
+- La energía mensual del supervisor y de los contadores de cada centro se guarda al abrirlo, para compararla sin volver a cargar sus datos.
+
 ### v1.20.1 — 2026-12-11
 - Detalle por contador: el aviso de consumo muy alto comprueba el balance sin ese contador. Si sin él las pérdidas se disparan, indica que es un gran consumidor de este trafo (y que se revise su potencia contratada); si sin él el balance cuadra, avisa de que puede no colgar de este trafo.
 

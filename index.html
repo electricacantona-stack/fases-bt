@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.20.1">
+<meta name="version" content="1.21.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -94,7 +94,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.20.1</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.21.0</span></h1>
   <form id="gh-form" autocomplete="on">
     <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
@@ -114,7 +114,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.20.1</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.21.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -393,6 +393,11 @@ tr.sel td{background:rgba(200,30,30,.06)}
     <div class="row" id="en-mode" role="group" aria-label="Periodo"><button type="button" class="pri" data-m="dia">Diario (S05)</button><button type="button" data-m="mes">Mensual (S04)</button></div></div>
   <p class="small mute" style="margin-top:0">Compara la energía que mide el supervisor de cabecera con la suma de la energía de todos los contadores del centro. La diferencia son las pérdidas técnicas más la energía no registrada (fraudes, contadores sin leer o averiados).</p>
   <div id="en-out"><p class="mute">Carga los datos de un centro para ver su balance de energía.</p></div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:28px 0 18px">
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Energía facturada frente al supervisor</h2>
+    <div class="row"><label class="btn" for="fa-file" id="fa-lbl">Cargar informe de facturación (.xlsx)</label><input id="fa-file" type="file" accept=".xlsx" hidden></div></div>
+  <p class="small mute" style="margin-top:6px">Sube el Excel de facturación por CT (una fila por factura con las columnas «CT» y «ENERGIA FACTURADA», o la tabla resumen). Se lee en tu navegador y solo se guardan los totales de cada CT y mes: ni titulares, ni CUPS, ni importes.</p>
+  <div id="fa-out"></div>
 </div></section>
 <section class="view band" id="v-equilibrado"><div class="wrap">
   <h2>Cambios sugeridos para equilibrar</h2>
@@ -503,7 +508,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.20.1</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.21.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1357,10 +1362,111 @@ function genSample() {
 
 if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName, sniff, cncFromName, dayFromName, groupByCnc, filterRecent, supervisorReason, buildTopo, topoBranch, parseReportXML, parseCSV, buildDataset, supervisorCandidates, analyze, suggest, phaseLoads, imbalance, genSample, autoLoadMode, PH };
 
+// ---- Lectura de .xlsx sin librerías (zip + XML) y del informe de facturación por CT (v1.21.0) ----
+async function unzipXlsx(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('No es un archivo .xlsx válido (zip sin directorio).');
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const out = {}, dec = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    p += 46 + nl + el + cl;
+    if (!/\.(xml|rels)$/i.test(name)) continue;
+    const ds = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = u8.subarray(ds, ds + csize);
+    let data;
+    if (method === 0) data = raw;
+    else if (method === 8) data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else continue;
+    out[name] = dec.decode(data);
+  }
+  return out;
+}
+const xmlTxt = s => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, d) => String.fromCharCode(+d)).replace(/&amp;/g, '&');
+async function readXlsx(buf) {
+  const z = await unzipXlsx(buf);
+  const wb = z['xl/workbook.xml']; if (!wb) throw new Error('El archivo no tiene hojas de Excel.');
+  const rels = {}; for (const m of (z['xl/_rels/workbook.xml.rels'] || '').matchAll(/<Relationship\b[^>]*>/g)) { const id = /Id="([^"]+)"/.exec(m[0]), t = /Target="([^"]+)"/.exec(m[0]); if (id && t) rels[id[1]] = t[1]; }
+  const ss = [...(z['xl/sharedStrings.xml'] || '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => [...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(t => xmlTxt(t[1])).join(''));
+  const sheets = [];
+  for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) {
+    const name = xmlTxt((/name="([^"]*)"/.exec(m[0]) || [])[1] || ''), rid = (/r:id="([^"]+)"/.exec(m[0]) || [])[1];
+    let path = rels[rid] || ''; path = path.replace(/^\/?xl\//, '').replace(/^\//, ''); path = 'xl/' + path;
+    const x = z[path]; if (!x) continue;
+    const rows = [];
+    for (const r of x.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+      const row = [];
+      for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const ref = (/r="([A-Z]+)\d+"/.exec(c[1]) || [])[1], t = (/t="([^"]+)"/.exec(c[1]) || [])[1] || 'n', body = c[2] || '';
+        const v = (/<v>([\s\S]*?)<\/v>/.exec(body) || [])[1];
+        let val = null;
+        if (t === 's') val = v != null ? ss[+v] : null;
+        else if (t === 'inlineStr') val = [...body.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(q => xmlTxt(q[1])).join('');
+        else if (t === 'str' || t === 'e') val = v != null ? xmlTxt(v) : null;
+        else if (t === 'b') val = v === '1';
+        else val = v != null && v !== '' ? +v : null;
+        let col = row.length;
+        if (ref) { col = 0; for (const ch of ref) col = col * 26 + ch.charCodeAt(0) - 64; col--; }
+        row[col] = val;
+      }
+      rows.push(row);
+    }
+    sheets.push({ name, rows });
+  }
+  return sheets;
+}
+const normTxt = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+// Nombre de CT comparable: sin «CT», sin acentos, con los números romanos finales en cifras (FOZARA II = FOZARA 2)
+function normCt(s) {
+  const R = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
+  let t = normTxt(s).replace(/^(C\.?\s?T\.?|CENTRO( DE)? TRANSFORMACION)\s+/, '');
+  t = t.replace(/\b(I|II|III|IV|V|VI|VII|VIII|IX|X)$/, m => String(R[m]));
+  return t.replace(/[^A-Z0-9]/g, '');
+}
+const excelFecha = v => { if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 86400000)); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`; } return v == null ? '' : String(v); };
+// Informe de facturación: hoja con una fila por factura (CT, ENERGIA FACTURADA…) o, si no, una tabla resumen CT/energía.
+// Solo se guardan los totales por CT: nada de titulares, CUPS ni importes.
+function parseFacturacion(sheets) {
+  const col = (h, re) => h.findIndex(x => re.test(normTxt(x)));
+  let best = null;
+  for (const sh of sheets) for (let i = 0; i < Math.min(sh.rows.length, 15); i++) {
+    const h = sh.rows[i] || [], cCt = col(h, /^(CT|NOMBRE ?CT|CENTRO( DE TRANSFORMACION)?)$/), cE = col(h, /ENERGIA FACTURADA$|^SUMA DE ENERGIA FACTURADA$/);
+    if (cCt < 0 || cE < 0) continue;
+    const detalle = col(h, /^CUPS/) >= 0 || col(h, /CODIGO FACTURA$/) >= 0;
+    if (!best || (detalle && !best.detalle)) best = { sh, i, h, cCt, cE, detalle };
+  }
+  if (!best) throw new Error('No encuentro en el Excel una hoja con las columnas «CT» y «ENERGIA FACTURADA».');
+  const { sh, i, h, cCt, cE, detalle } = best;
+  const cA = col(h, /^ENERGIA AUTOCONSUMIDA$/), cF = col(h, /^FECHA EMISION$|^FECHA$/), cCups = col(h, /^CUPS/), cCod = col(h, /^CODIGO FACTURA$/), cAn = col(h, /RATIFICADA|ANULADA|RECTIFICADA/), cT = col(h, /^TARIFA$/);
+  const filas = sh.rows.slice(i + 1).filter(r => r && r[cCt] != null && String(r[cCt]).trim() && !/^TOTAL/i.test(normTxt(r[cCt])));
+  // Facturas sustituidas por otra (rectificadas/anuladas): no se cuentan
+  const anuladas = new Set(cAn >= 0 ? filas.map(r => r[cAn]).filter(Boolean).map(String) : []);
+  const cts = new Map(), meses = new Map();
+  for (const r of filas) {
+    if (cCod >= 0 && anuladas.has(String(r[cCod]))) continue;
+    const nombre = String(r[cCt]).trim(), kwh = +r[cE] || 0;
+    if (!cts.has(nombre)) cts.set(nombre, { nombre, kwh: 0, autoconsumo: 0, facturas: 0, cups: new Set(), tarifas: {} });
+    const o = cts.get(nombre); o.kwh += kwh; o.facturas++;
+    if (cA >= 0) o.autoconsumo += +r[cA] || 0;
+    if (cCups >= 0 && r[cCups]) o.cups.add(String(r[cCups]).slice(0, 20));
+    if (cT >= 0 && r[cT]) o.tarifas[r[cT]] = (o.tarifas[r[cT]] || 0) + 1;
+    if (cF >= 0) { const m = /(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/.exec(excelFecha(r[cF])) || /(\d{4})-(\d{2})-(\d{2})/.exec(excelFecha(r[cF])); if (m) { const k = m[1].length === 4 ? `${m[1]}-${m[2]}` : `${m[3]}-${m[2].padStart(2, '0')}`; meses.set(k, (meses.get(k) || 0) + 1); } }
+  }
+  // Código de CT (p. ej. CTC011) de la hoja CUPS/CT, si existe
+  const codigos = {};
+  for (const s2 of sheets) { const h2 = s2.rows[0] || [], cc = col(h2, /^COD ?CT$|^CODIGO CT$/), cn = col(h2, /^NOMBRE ?CT$|^CT$/); if (cc < 0 || cn < 0) continue; for (const r of s2.rows.slice(1)) if (r && r[cc] && r[cn]) codigos[String(r[cn]).trim()] = String(r[cc]).trim(); }
+  const mes = [...meses.entries()].sort((a, b) => b[1] - a[1])[0];
+  const lista = [...cts.values()].map(o => ({ nombre: o.nombre, codigo: codigos[o.nombre] || '', kwh: Math.round(o.kwh * 10) / 10, autoconsumo: Math.round(o.autoconsumo * 10) / 10, facturas: o.facturas, suministros: o.cups.size || o.facturas, tarifas: o.tarifas })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return { hoja: sh.name, detalle, mes: mes ? mes[0] : '', anuladas: anuladas.size, cts: lista, total: lista.reduce((s, x) => s + x.kwh, 0) };
+}
+
 </script>
 <script>
 {
-const APP_VERSION = '1.20.1';
+const APP_VERSION = '1.21.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1684,6 +1790,8 @@ function mergeCentros(obj, origen) {
   for (const c of list) {
     if (!c || !c.cnc) continue;
     const x = { id: c.id || 'ct_' + Math.random().toString(36).slice(2, 9), nombre: String(c.nombre || c.cnc), codigo: c.codigo || '', cnc: String(c.cnc).toUpperCase(), sup: c.sup || '', kva: c.kva || '', salidas: c.salidas || '', ubicacion: c.ubicacion || '', notas: c.notas || '', carpeta: c.carpeta || '', resumen: c.resumen || null, distId: c.distId || '', fronteraId: c.fronteraId || '' };
+    if (c.factCt) x.factCt = c.factCt;
+    if (c.facturacion) x.facturacion = c.facturacion;
     const i = centros.findIndex(y => y.id === x.id || y.cnc === x.cnc);
     if (i >= 0) centros[i] = Object.assign({}, centros[i], x, { resumen: centros[i].resumen || x.resumen }); else centros.push(x);
     n++;
@@ -2675,18 +2783,115 @@ function energyData() {
   const b = energyBalance(parsed, cfg.sup, knownMeters().concat(cfg.sup));
   enCache = { key, b };
   const ctr = ctOf(cfg.cnc), lastM = b.months.filter(x => !isNaN(x.pct)).pop();
-  if (ctr && lastM && !RO) { ctr.resumen = Object.assign({}, ctr.resumen || {}, { perdidas_mes: lastM.k, perdidas_pct: Math.round(lastM.pct * 10) / 10 }); saveCentros(); }
+  if (ctr && !RO) {
+    // Energía mensual del supervisor y de los contadores, para compararla con la facturada sin abrir el centro
+    const meses = Object.assign({}, (ctr.resumen || {}).meses);
+    for (const m of b.months) if (!isNaN(m.sup)) {
+      const dias = b.monthsFrom === 'S05' ? b.days.filter(d => d.k.startsWith(m.k) && !isNaN(d.sup)).length : 0;
+      meses[m.k] = { sup: Math.round(m.sup), cnt: Math.round(m.cnt), n: m.n, fuente: b.monthsFrom, dias };
+    }
+    const keep = Object.keys(meses).sort().slice(-24), mm = {}; keep.forEach(k => mm[k] = meses[k]);
+    const nuevo = Object.assign({}, ctr.resumen || {}, lastM ? { perdidas_mes: lastM.k, perdidas_pct: Math.round(lastM.pct * 10) / 10 } : {}, { meses: mm });
+    if (JSON.stringify(nuevo) !== JSON.stringify(ctr.resumen || {})) { ctr.resumen = nuevo; saveCentros(); }
+  }
   return b;
 }
 const lossLevel = p => isNaN(p) ? ['opt', 'sin dato'] : p < -1 ? ['par', 'contadores > supervisor'] : p <= 8 ? ['ok', 'normal'] : p <= 15 ? ['par', 'alta'] : ['no', 'muy alta'];
 const kwh = v => isNaN(v) ? '—' : Math.round(v).toLocaleString('es-ES');
 const fmtK = k => k.length === 7 ? new Date(k + '-01T12:00').toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }) : `${k.slice(8, 10)}/${k.slice(5, 7)}`;
+// ---- Energía facturada por CT (v1.21.0) ----
+// Del Excel de facturación solo se guardan, en cada centro, los totales por mes: centro.facturacion[AAAA-MM]
+const FA = { pend: null, archivo: '', mes: '' };
+function centroDeInforme(x) {
+  return centros.find(c => c.factCt && c.factCt === x.nombre) || (x.codigo ? centros.find(c => c.codigo && normTxt(c.codigo) === normTxt(x.codigo)) : null) || centros.find(c => normCt(c.nombre) === normCt(x.nombre)) || null;
+}
+const nDias = k => new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
+function mesesFact() { const s = new Set(); for (const c of centrosVis()) for (const k of Object.keys(c.facturacion || {})) s.add(k); return [...s].sort(); }
+function supMes(c, k) {
+  // Del centro abierto, el cálculo en vivo; del resto, lo guardado la última vez que se abrió
+  if (c.cnc === cfg.cnc && enCache && enCache.b) { const r = enCache.b.months.find(m => m.k === k); if (r && !isNaN(r.sup)) return { sup: r.sup, cnt: r.cnt, fuente: enCache.b.monthsFrom, dias: enCache.b.monthsFrom === 'S05' ? enCache.b.days.filter(d => d.k.startsWith(k) && !isNaN(d.sup)).length : 0 }; }
+  const m = ((c.resumen || {}).meses || {})[k];
+  return m || null;
+}
+function renderFact() {
+  const out = $('#fa-out'); if (!out) return;
+  $('#fa-lbl').hidden = RO;
+  let h = '';
+  if (FA.pend) {
+    const P = FA.pend, opts = sel => '<option value="">(sin centro: no se guarda)</option>' + centros.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(c => `<option value="${esc(c.id)}" ${sel && sel.id === c.id ? 'selected' : ''}>${esc(c.nombre)} · ${esc(c.cnc)}${distDe(c.distId) ? ' · ' + esc(distDe(c.distId).nombre) : ''}</option>`).join('');
+    h += `<div class="box"><h3 style="margin:0 0 6px">Informe «${esc(FA.archivo)}»: ${P.cts.length} CT · ${kwh(P.total)} kWh facturados</h3>
+      <p class="small mute" style="margin:0 0 8px">Hoja «${esc(P.hoja)}»${P.detalle ? ' (una fila por factura)' : ' (tabla resumen)'}${P.anuladas ? ` · ${P.anuladas} facturas sustituidas por otra, no contadas` : ''}. Comprueba el mes de consumo y a qué centro corresponde cada CT.</p>
+      <label class="small" style="display:inline-grid;gap:4px">Mes de la energía facturada<input type="month" id="fa-mes" value="${esc(FA.mes)}"></label>
+      <p class="small mute" style="margin:4px 0 10px">Se propone el mes de emisión de las facturas (${esc(P.mes || 'no viene')}). Si facturáis a mes vencido, elige el mes anterior.</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>CT del informe</th><th>Código</th><th class="n">Facturado kWh</th><th class="n">Facturas</th><th class="n">Suministros</th><th>Centro de la aplicación</th></tr></thead><tbody>` +
+      P.cts.map((x, i) => { const c = centroDeInforme(x); return `<tr><td><b>${esc(x.nombre)}</b></td><td>${esc(x.codigo || '—')}</td><td class="n">${kwh(x.kwh)}</td><td class="n">${x.facturas}</td><td class="n">${x.suministros}</td><td><select data-fai="${i}" aria-label="Centro para ${esc(x.nombre)}">${opts(c)}</select>${c ? '' : ' <span class="warn-t small">sin centro</span>'}</td></tr>`; }).join('') +
+      `</tbody></table></div><div class="acts" style="margin-top:10px"><button type="button" class="pri" id="fa-save">Guardar facturación</button><button type="button" id="fa-cancel">Cancelar</button></div></div>`;
+  }
+  const meses = mesesFact();
+  if (!meses.length) { out.innerHTML = h + (FA.pend ? '' : `<p class="note small">Todavía no hay facturación cargada para ${SEL.dist && distDe(SEL.dist) ? esc(distDe(SEL.dist).nombre) : 'estos centros'}.${RO ? '' : ' Pulsa «Cargar informe de facturación».'}</p>`); faBind(); return; }
+  if (!FA.ver || !meses.includes(FA.ver)) FA.ver = meses[meses.length - 1];
+  const k = FA.ver, cts = centrosVis().sort((a, b) => a.nombre.localeCompare(b.nombre));
+  let T = { f: 0, s: 0, c: 0, fs: 0 };
+  const filas = cts.map(c => {
+    const f = (c.facturacion || {})[k], m = supMes(c, k);
+    const parcial = m && m.fuente === 'S05' && m.dias && m.dias < nDias(k) - 1;
+    if (f && m && !parcial) { T.f += f.kwh; T.s += m.sup; T.c += m.cnt; T.fs += 1; }
+    const dif = f && m ? m.sup - f.kwh : NaN, pct = f && m && m.sup > 0 ? dif / m.sup * 100 : NaN, l = lossLevel(pct);
+    return `<tr${c.cnc === cfg.cnc ? ' class="sel"' : ''}><td><b>${esc(c.nombre)}</b><br><span class="small mute">${esc(c.cnc)}</span></td>
+      <td class="n">${f ? kwh(f.kwh) : '<span class="mute">—</span>'}${f && f.autoconsumo ? `<br><span class="small mute">autoconsumo ${kwh(f.autoconsumo)}</span>` : ''}</td>
+      <td class="n">${m ? kwh(m.sup) : '<span class="mute">—</span>'}${parcial ? `<br><span class="small warn-t">solo ${m.dias} días</span>` : ''}</td>
+      <td class="n">${m ? kwh(m.cnt) : '—'}</td>
+      <td class="n">${isNaN(dif) ? '—' : kwh(dif)}</td>
+      <td class="n">${isNaN(pct) ? '—' : `<span class="st ${l[0]}" style="font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px">${f1(pct)} %</span>`}</td>
+      <td class="small">${!f ? 'sin facturación de este mes' : !m ? 'falta la energía del supervisor de este mes: abre el centro con sus S04 (o los S05 del mes)' : parcial ? 'el supervisor no tiene el mes completo (S05): la comparación no es válida' : f.facturas + ' facturas'}</td></tr>`;
+  }).join('');
+  const tp = T.s > 0 ? (T.s - T.f) / T.s * 100 : NaN;
+  h += `<div class="row" style="gap:8px;margin:10px 0;flex-wrap:wrap"><label class="small">Mes <select id="fa-ver">${meses.slice().reverse().map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${fmtK(x)}</option>`).join('')}</select></label>
+      ${T.fs ? `<span class="small">Total de ${T.fs} ${T.fs === 1 ? 'centro' : 'centros'} con los dos datos: supervisor ${kwh(T.s)} kWh · facturado ${kwh(T.f)} kWh · <b>diferencia ${kwh(T.s - T.f)} kWh (${f1(tp)} %)</b></span>` : ''}</div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th class="n">Facturado kWh</th><th class="n">Supervisor kWh</th><th class="n">Contadores (telegestión) kWh</th><th class="n">Supervisor − facturado kWh</th><th class="n">%</th><th>Nota</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <p class="small mute">La diferencia entre lo que entra por el supervisor y lo facturado incluye las pérdidas técnicas, la energía no facturada (fraudes, suministros sin contrato, alumbrado sin medida) y el desfase entre el periodo de facturación y el mes natural. La energía del supervisor de cada centro se guarda al abrirlo en «5. Energía» con sus cierres S04 o S05 de ese mes.</p>
+    <div class="row" style="justify-content:flex-end"><button type="button" id="fa-csv">Exportar CSV</button></div>`;
+  out.innerHTML = h; faBind();
+  $('#fa-csv').onclick = () => saveFile(`facturado_vs_supervisor_${k}.csv`, 'centro;concentrador;mes;facturado_kwh;supervisor_kwh;contadores_kwh;diferencia_kwh;diferencia_pct\n' + cts.map(c => { const f = (c.facturacion || {})[k], m = supMes(c, k); return [c.nombre, c.cnc, k, f ? f.kwh : '', m ? Math.round(m.sup) : '', m ? Math.round(m.cnt) : '', f && m ? Math.round(m.sup - f.kwh) : '', f && m && m.sup > 0 ? ((m.sup - f.kwh) / m.sup * 100).toFixed(2) : ''].join(';'); }).join('\n'), 'Facturación');
+}
+function faBind() {
+  const out = $('#fa-out');
+  if ($('#fa-ver')) $('#fa-ver').onchange = e => { FA.ver = e.target.value; renderFact(); };
+  if ($('#fa-cancel')) $('#fa-cancel').onclick = () => { FA.pend = null; renderFact(); };
+  if ($('#fa-save')) $('#fa-save').onclick = () => {
+    if (RO) return;
+    const mes = $('#fa-mes').value; if (!/^\d{4}-\d{2}$/.test(mes)) { flash('Elige el mes de la energía facturada.', true); return; }
+    let n = 0, sin = 0;
+    FA.pend.cts.forEach((x, i) => {
+      const id = out.querySelector(`[data-fai="${i}"]`).value; if (!id) { sin++; return; }
+      const c = centros.find(y => y.id === id), auto = centroDeInforme(x);
+      if (!auto || auto.id !== c.id) { centros.forEach(y => { if (y.factCt === x.nombre) delete y.factCt; }); c.factCt = x.nombre; }
+      c.facturacion = Object.assign({}, c.facturacion, { [mes]: { kwh: x.kwh, autoconsumo: x.autoconsumo, facturas: x.facturas, suministros: x.suministros, informe: FA.archivo.slice(0, 80), cargado: new Date().toISOString().slice(0, 16), por: (GH && GH.login) || (SRV && SRV.usuario) || '' } });
+      n++;
+    });
+    saveCentros(); FA.pend = null; FA.ver = mes;
+    flash(`Facturación de ${fmtK(mes)} guardada en ${n} ${n === 1 ? 'centro' : 'centros'}${sin ? ` (${sin} CT sin centro no se han guardado)` : ''}.`);
+    renderFact(); renderEnergia();
+  };
+}
+$('#fa-file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const P = parseFacturacion(await readXlsx(await f.arrayBuffer()));
+    if (!P.cts.length) throw new Error('El informe no tiene filas con CT y energía.');
+    FA.pend = P; FA.archivo = f.name; FA.mes = P.mes || new Date().toISOString().slice(0, 7);
+    location.hash = 'energia'; renderFact(); $('#fa-out').scrollIntoView({ block: 'start' });
+  } catch (er) { flash('No se pudo leer el informe: ' + er.message, true); }
+};
 function renderEnergia() {
+  renderFact();
   const out = $('#en-out'); if (!out) return;
   $('#en-title').textContent = 'Balance de energía' + (cfg.cnc ? ' · ' + cncLabel() : '');
   const b = energyData();
   if (!b) { out.innerHTML = '<p class="mute">Carga los datos de un centro para ver su balance de energía.</p>'; return; }
   const rows = (enMode === 'dia' ? b.days : b.months);
+  const factC = (ctOf(cfg.cnc) || {}).facturacion || {};
+  if (enMode === 'mes') rows.forEach(r => { r.fact = factC[r.k] ? factC[r.k].kwh : NaN; });
   const known = Math.max(knownMeters().length, 1);
   if (!b.s05 && !b.s04) { out.innerHTML = `<div class="note small"><b>No hay cierres de energía (S05/S04) en los datos de este centro.</b> El agente los descarga del FTP si el concentrador los deja allí; si no, pídelos al concentrador.${actBtns([...agUp(), ['Añadir archivos S05 o S04', 'add-files']])}</div>`; return; }
   if (!rows.some(r => !isNaN(r.sup))) { out.innerHTML = `<div class="note small"><b>Hay cierres de ${b.s05 + b.s04} contadores, pero ninguno del supervisor ${esc(cfg.sup || '')}.</b> Sin la energía del supervisor no se puede hacer el balance. Comprueba que los S05/S04 incluyen al supervisor o elige otro en «3. Cargar datos».${actBtns([...agUp(), ['Añadir archivos S05 o S04', 'add-files'], ['Elegir supervisor', 'sup-pick']])}</div>`; return; }
@@ -2705,8 +2910,8 @@ function renderEnergia() {
   h += `<div class="prof" id="en-chart" style="height:320px"><svg aria-label="Energía del supervisor y de los contadores"></svg></div>
     <p class="small mute">Barras: energía del supervisor (oscuro) y suma de contadores (marrón). Puntos: diferencia en % (eje derecho); en gris claro los periodos con menos del 95 % de contadores con dato. Referencia orientativa en BT: hasta 8 % normal, 8–15 % alta, más de 15 % muy alta; negativo indica que los contadores suman más que el supervisor (revisa el supervisor o datos duplicados).</p>
     <div class="row" style="justify-content:flex-end;margin:6px 0"><button type="button" id="en-csv">Exportar CSV</button></div>
-    <div class="scroll"><table class="stack"><thead><tr><th>${enMode === 'dia' ? 'Día' : 'Mes'}</th><th class="n">Supervisor kWh</th><th class="n">Contadores kWh</th><th class="n">Diferencia kWh</th><th class="n">Diferencia %</th><th class="n">Contadores con dato</th></tr></thead><tbody>` +
-    rows.slice().reverse().map(r => { const l = lossLevel(r.pct); return `<tr><td>${enMode === 'dia' ? `${r.k.slice(8, 10)}/${r.k.slice(5, 7)}/${r.k.slice(0, 4)}` : fmtK(r.k)}</td><td class="n">${kwh(r.sup)}</td><td class="n">${kwh(r.cnt)}</td><td class="n">${kwh(r.dif)}</td><td class="n"><span class="st ${l[0]}" style="font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px">${isNaN(r.pct) ? '—' : f1(r.pct) + ' %'}</span></td><td class="n">${r.n} de ${known}${r.n < known * 0.95 ? ' <span class="warn-t">incompleto</span>' : ''}</td></tr>`; }).join('') + '</tbody></table></div>';
+    <div class="scroll"><table class="stack"><thead><tr><th>${enMode === 'dia' ? 'Día' : 'Mes'}</th><th class="n">Supervisor kWh</th><th class="n">Contadores kWh</th><th class="n">Diferencia kWh</th><th class="n">Diferencia %</th><th class="n">Contadores con dato</th>${enMode === 'mes' ? '<th class="n">Facturado kWh</th><th class="n">Supervisor − facturado</th>' : ''}</tr></thead><tbody>` +
+    rows.slice().reverse().map(r => { const l = lossLevel(r.pct); return `<tr><td>${enMode === 'dia' ? `${r.k.slice(8, 10)}/${r.k.slice(5, 7)}/${r.k.slice(0, 4)}` : fmtK(r.k)}</td><td class="n">${kwh(r.sup)}</td><td class="n">${kwh(r.cnt)}</td><td class="n">${kwh(r.dif)}</td><td class="n"><span class="st ${l[0]}" style="font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px">${isNaN(r.pct) ? '—' : f1(r.pct) + ' %'}</span></td><td class="n">${r.n} de ${known}${r.n < known * 0.95 ? ' <span class="warn-t">incompleto</span>' : ''}</td>${enMode === 'mes' ? `<td class="n">${kwh(r.fact)}</td><td class="n">${!isNaN(r.fact) && r.sup > 0 ? kwh(r.sup - r.fact) + ' · ' + f1((r.sup - r.fact) / r.sup * 100) + ' %' : '—'}</td>` : ''}</tr>`; }).join('') + '</tbody></table></div>';
   // Detalle por contador: para encontrar por qué el balance no cuadra
   if (b.detalle && b.detalle.length) {
     const sd = b.detalle.find(d => d.sup), supK = sd ? sd.kwh : NaN, supH = sd ? sd.hora : '';
@@ -2744,7 +2949,7 @@ function renderEnergia() {
   const box = $('#en-chart'), svg = box.querySelector('svg');
   const draw = () => {
     const W = box.clientWidth, H = box.clientHeight, L = 56, R = 46, Tp = 16, B = 30, n = rows.length;
-    const ymax = Math.max(1, ...rows.map(r => Math.max(isNaN(r.sup) ? 0 : r.sup, r.cnt))) * 1.1;
+    const ymax = Math.max(1, ...rows.map(r => Math.max(isNaN(r.sup) ? 0 : r.sup, r.cnt, isNaN(r.fact) ? 0 : (r.fact || 0)))) * 1.1;
     const pv = rows.map(r => r.pct).filter(x => !isNaN(x)), pmax = Math.max(20, ...pv.map(Math.abs)) * 1.1, pmin = Math.min(0, ...pv) < 0 ? -pmax / 2 : 0;
     const bw = (W - L - R) / Math.max(n, 1), x = i => L + bw * i, y = v => Tp + (H - Tp - B) * (1 - v / ymax), yp = p => Tp + (H - Tp - B) * (1 - (p - pmin) / (pmax - pmin));
     let g = '';
@@ -2754,7 +2959,8 @@ function renderEnergia() {
     g += `<text x="${L - 6}" y="${Tp - 4}" text-anchor="end" font-size="12" fill="var(--mute)">kWh</text>`;
     const every = Math.ceil(n / Math.max(1, Math.floor((W - L - R) / 46)));
     rows.forEach((r, i) => {
-      const inc = r.n < known * 0.95, w = Math.max(2, bw * 0.38), op = inc ? 0.35 : 1;
+      const tres = enMode === 'mes' && rows.some(x => !isNaN(x.fact)), inc = r.n < known * 0.95, w = Math.max(2, bw * (tres ? 0.26 : 0.38)), op = inc ? 0.35 : 1;
+      if (tres && !isNaN(r.fact)) g += `<rect x="${x(i) + bw * 0.1 + 2 * w}" y="${y(r.fact)}" width="${w}" height="${y(0) - y(r.fact)}" fill="var(--ok)"><title>${fmtK(r.k)} · facturado ${kwh(r.fact)} kWh</title></rect>`;
       if (!isNaN(r.sup)) g += `<rect x="${x(i) + bw * 0.1}" y="${y(r.sup)}" width="${w}" height="${y(0) - y(r.sup)}" fill="var(--ink)" opacity="${op}"><title>${fmtK(r.k)} · supervisor ${kwh(r.sup)} kWh</title></rect>`;
       g += `<rect x="${x(i) + bw * 0.1 + w}" y="${y(r.cnt)}" width="${w}" height="${y(0) - y(r.cnt)}" fill="var(--L1)" opacity="${op}"><title>${fmtK(r.k)} · contadores ${kwh(r.cnt)} kWh (${r.n} de ${known})</title></rect>`;
       if (i % every === 0) g += `<text x="${x(i) + bw / 2}" y="${H - 9}" text-anchor="middle" font-size="12" fill="var(--mute)">${fmtK(r.k)}</text>`;
@@ -2763,7 +2969,7 @@ function renderEnergia() {
     if (pts.length > 1) g += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('')}" fill="none" stroke="var(--red)" stroke-width="2"/>`;
     pts.forEach(p => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${p[2].n < known * 0.95 ? 'var(--panel)' : 'var(--red)'}" stroke="var(--red)" stroke-width="1.5"><title>${fmtK(p[2].k)} · ${f1(p[2].pct)} %</title></circle>`; });
     if (pmin < 0) g += `<line x1="${L}" x2="${W - R}" y1="${yp(0)}" y2="${yp(0)}" stroke="var(--red)" stroke-dasharray="3 3" opacity=".5"/>`;
-    g += `<g transform="translate(${L + 8},${Tp})"><rect width="12" height="10" fill="var(--ink)"/><text x="16" y="9" font-size="12" fill="var(--ink)">Supervisor</text><rect x="96" width="12" height="10" fill="var(--L1)"/><text x="112" y="9" font-size="12" fill="var(--ink)">Contadores</text><circle cx="202" cy="5" r="4" fill="var(--red)"/><text x="210" y="9" font-size="12" fill="var(--ink)">Diferencia %</text></g>`;
+    g += `<g transform="translate(${L + 8},${Tp})"><rect width="12" height="10" fill="var(--ink)"/><text x="16" y="9" font-size="12" fill="var(--ink)">Supervisor</text><rect x="96" width="12" height="10" fill="var(--L1)"/><text x="112" y="9" font-size="12" fill="var(--ink)">Contadores</text><circle cx="202" cy="5" r="4" fill="var(--red)"/><text x="210" y="9" font-size="12" fill="var(--ink)">Diferencia %</text>${enMode === 'mes' && rows.some(x => !isNaN(x.fact)) ? '<rect x="300" width="12" height="10" fill="var(--ok)"/><text x="316" y="9" font-size="12" fill="var(--ink)">Facturado</text>' : ''}</g>`;
     svg.innerHTML = g;
   };
   if (window._enRO) window._enRO.disconnect();
