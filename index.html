@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.19.0">
+<meta name="version" content="1.19.1">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -90,7 +90,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.19.0</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.19.1</span></h1>
   <form id="gh-form" autocomplete="on">
     <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
@@ -110,7 +110,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.19.0</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.19.1</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -494,7 +494,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.19.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.19.1</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1099,9 +1099,39 @@ function pickTotals(recs) {
   }
   return [...best.values()];
 }
+// Unidad de los registros de energía: el estándar STG-DC dice Wh, pero hay concentradores (p. ej. Circutor) que los dan en kWh.
+// Se decide con la tensión y corriente del supervisor (S14) si las hay; si no, por el consumo diario típico de los contadores.
+function energyUnit(parsedList, recs, supId) {
+  const net = (i, e) => i - (isNaN(e) ? 0 : e);
+  const raw = new Map(); // contador -> [incrementos diarios en unidades del archivo]
+  const by = new Map();
+  for (const r of recs) if (r.rep === 'S05' && !isNaN(r.t) && !isNaN(r.AIa)) { if (!by.has(r.meter)) by.set(r.meter, []); by.get(r.meter).push(r); }
+  for (const [m, l] of by) { l.sort((x, y) => x.t - y.t); const d = []; for (let i = 1; i < l.length; i++) { const dt = l[i].t - l[i - 1].t; if (dt > 1440 * 1.5 || dt < 1440 * 0.5) continue; const e = net(l[i].AIa, l[i].AEa) - net(l[i - 1].AIa, l[i - 1].AEa); if (e >= 0) d.push(e); } if (d.length) raw.set(m, d); }
+  const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : NaN; };
+  // 1) Supervisor: energía aparente diaria estimada con su S14 (Σ V·I) frente a su S05
+  if (supId && raw.has(supId)) {
+    let s = 0, n = 0;
+    for (const p of parsedList) for (const r of p.rows || []) if (r.meter === supId) { let w = 0, ok = 0; for (let k = 0; k < 3; k++) if (!isNaN(r.v[k]) && !isNaN(r.i[k])) { w += r.v[k] * r.i[k]; ok++; } if (ok) { s += w; n++; } }
+    const kwhDia = n >= 12 ? s / n * 24 / 1000 : NaN, d = med(raw.get(supId));
+    if (kwhDia > 1 && d > 0) {
+      const asKwh = d, asWh = d / 1000; // lo que saldría con cada unidad
+      const err = v => Math.abs(Math.log(v / kwhDia));
+      const u = err(asKwh) < err(asWh) ? 'kWh' : 'Wh';
+      return { unidad: u, motivo: `con la tensión y corriente del supervisor (S14) se esperan unos ${Math.round(kwhDia)} kWh/día; su S05 da ${u === 'kWh' ? Math.round(asKwh) : Math.round(asWh)} kWh/día leyendo los registros en ${u}` };
+    }
+  }
+  // 2) Consumo típico: un suministro de BT gasta de 1 a 50 kWh/día; en Wh serían de 1 000 a 50 000
+  const meds = [...raw.entries()].filter(([m]) => m !== supId).map(([, d]) => med(d)).filter(v => v > 0);
+  if (meds.length >= 3) {
+    const m = med(meds);
+    if (m < 200) return { unidad: 'kWh', motivo: `el consumo mediano de los contadores es ${Math.round(m)} unidades/día: en Wh sería menos de 0,2 kWh/día, así que los registros están en kWh` };
+  }
+  return { unidad: 'Wh', motivo: 'unidad del estándar STG-DC' };
+}
 function energyBalance(parsedList, supId, meterIds) {
   const recs = pickTotals(parsedList.flatMap(p => p.energy || []));
   const net = (i, e) => i - (isNaN(e) ? 0 : e);
+  const U = energyUnit(parsedList, recs, supId), DIV = U.unidad === 'kWh' ? 1 : 1000;
   // --- Diario (S05): energía del día D = registro absoluto al cierre de D − cierre de D−1 ---
   const byMeter = new Map();
   for (const r of recs) if (r.rep === 'S05' && !isNaN(r.t) && !isNaN(r.AIa)) { if (!byMeter.has(r.meter)) byMeter.set(r.meter, []); byMeter.get(r.meter).push(r); }
@@ -1113,7 +1143,7 @@ function energyBalance(parsedList, supId, meterIds) {
     for (let i = 1; i < list.length; i++) {
       const a = list[i - 1], b = list[i];
       if (b.t - a.t > 1440 * 1.5 || b.t - a.t < 1440 * 0.5) continue; // solo días consecutivos
-      const e = (net(b.AIa, b.AEa) - net(a.AIa, a.AEa)) / 1000;
+      const e = (net(b.AIa, b.AEa) - net(a.AIa, a.AEa)) / DIV;
       if (e < -0.01 || e > 5000) { jumps.push(m); continue; } // cambio de contador o dato erróneo
       // un cierre a las 00:00 corresponde al día anterior
       mp.set(dayKey(b.t - 1), e);
@@ -1130,8 +1160,8 @@ function energyBalance(parsedList, supId, meterIds) {
     list.forEach((r, i) => {
       const mk = !isNaN(r.ti) ? monthKey(r.ti) : monthKey(r.t - 1);
       let e = NaN;
-      if (!isNaN(r.AIi)) e = net(r.AIi, r.AEi) / 1000;
-      else if (i > 0 && !isNaN(list[i - 1].AIa)) e = (net(r.AIa, r.AEa) - net(list[i - 1].AIa, list[i - 1].AEa)) / 1000;
+      if (!isNaN(r.AIi)) e = net(r.AIi, r.AEi) / DIV;
+      else if (i > 0 && !isNaN(list[i - 1].AIa)) e = (net(r.AIa, r.AEa) - net(list[i - 1].AIa, list[i - 1].AEa)) / DIV;
       if (!isNaN(e) && e >= -0.01) mp.set(mk, e);
     });
     monthly.set(m, mp);
@@ -1155,7 +1185,7 @@ function energyBalance(parsedList, supId, meterIds) {
     months = build(agg); monthsFrom = 'S05';
   }
   const meters = new Set([...byMeter.keys(), ...s04.keys()]);
-  return { days, months, monthsFrom, s05: byMeter.size, s04: s04.size, supS05: byMeter.has(supId), supS04: s04.has(supId), jumps: [...new Set(jumps)], meters: meters.size };
+  return { days, months, monthsFrom, s05: byMeter.size, s04: s04.size, supS05: byMeter.has(supId), supS04: s04.has(supId), jumps: [...new Set(jumps)], meters: meters.size, unidad: U.unidad, unidadMotivo: U.motivo };
 }
 
 // ===== Archivos por concentrador (el nombre empieza por su número) =====
@@ -1301,7 +1331,7 @@ if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName,
 </script>
 <script>
 {
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.19.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -2477,6 +2507,7 @@ function renderEnergia() {
     <div><span class="small mute">Diferencia (pérdidas + no registrado)</span><b>${kwh(T.sup - T.cnt)} kWh · ${f1(tp)} %</b><span class="st ${lv[0]}" style="font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px">${lv[1]}</span></div>
     <div><span class="small mute">Contadores con dato</span><b>${val.length ? Math.round(val.reduce((s, r) => s + r.n, 0) / val.length) : 0} de ${known}</b><span class="small mute">${inc ? `${inc} ${enMode === 'dia' ? 'días' : 'meses'} incompletos` : 'completo'}</span></div></div>`;
   if (enMode === 'mes' && b.monthsFrom === 'S05') h += '<p class="small note">No hay S04 del supervisor: los meses se han calculado sumando los cierres diarios S05 (solo los días disponibles).</p>';
+  if (b.unidad) h += `<p class="small mute" style="margin:8px 0 0">Registros de energía leídos en <b>${b.unidad}</b>: ${esc(b.unidadMotivo || '')}.</p>`;
   if (b.jumps.length) h += `<p class="small mute">Se han descartado saltos de registro (posible cambio de contador) en: ${b.jumps.slice(0, 8).map(esc).join(', ')}${b.jumps.length > 8 ? '…' : ''}.</p>`;
   h += `<div class="prof" id="en-chart" style="height:320px"><svg aria-label="Energía del supervisor y de los contadores"></svg></div>
     <p class="small mute">Barras: energía del supervisor (oscuro) y suma de contadores (marrón). Puntos: diferencia en % (eje derecho); en gris claro los periodos con menos del 95 % de contadores con dato. Referencia orientativa en BT: hasta 8 % normal, 8–15 % alta, más de 15 % muy alta; negativo indica que los contadores suman más que el supervisor (revisa el supervisor o datos duplicados).</p>
