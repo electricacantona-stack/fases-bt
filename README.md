@@ -1,18 +1,21 @@
 # Fases y salidas BT
 
-**Versión actual: v1.17.1** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.4.1 · servicio local v1.1.0
+**Versión actual: v1.18.0** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.4.1 · servicio local v1.1.0
 
 Aplicación web para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, ver el estado de carga de cada fase, proponer cambios para equilibrarlas y asignar los contadores a las salidas de baja tensión.
 
 - **La aplicación** (`index.html`) se publica con GitHub Pages.
-- **El acceso** se hace con la cuenta de GitHub de cada persona y un token personal.
-- **Los datos compartidos** (centros, concentrador y supervisor de cada uno, salidas, correcciones de fase) se guardan en `estado.json` dentro de un repositorio **privado** aparte (`fases-bt-datos`). Cada cambio queda como un commit con su autor.
-- **Los datos de los contadores no se suben a GitHub**: cada usuario abre en su ordenador la carpeta que llena el agente de descarga del FTP (`agente/`).
+- **El acceso** se hace con **usuario y contraseña** de la aplicación (v1.18.0). Los crea el administrador en la pestaña *Usuarios*.
+- **Los datos compartidos** (centros, concentrador y supervisor de cada uno, salidas, correcciones de fase) se guardan en `estado.json` dentro de un repositorio **privado** aparte (`fases-bt-datos`), y los informes de cada centro en `centros/` del mismo repositorio. Cada cambio queda como un commit con el usuario que lo hizo.
 
-| Permiso en `fases-bt-datos` | Rol en la aplicación |
-|---|---|
-| Read | Consulta: ve todo, no cambia nada |
-| Write, Maintain o Admin | Administrador: crea centros, asigna supervisores, salidas y correcciones |
+### Cómo funciona el usuario y la contraseña
+
+GitHub Pages solo sirve páginas, así que cada usuario tiene en `usuarios.json` (de este repositorio) **un token de GitHub cifrado con su contraseña** (PBKDF2-SHA256 de 600 000 vueltas + AES-GCM). Al entrar, la contraseña descifra el token en el navegador. Ni los nombres de usuario ni los tokens se ven en `usuarios.json`. La lista legible de usuarios y el token de consulta están en `usuarios.json` del repositorio de datos (privado).
+
+| Rol | Token que lleva dentro | Puede |
+|---|---|---|
+| Administrador | El del administrador: *Contents: Read and write* en `fases-bt-datos` **y** `fases-bt` | Todo, incluido crear usuarios |
+| Consulta | Uno de solo lectura: *Contents: Read-only* en `fases-bt-datos` | Ver todo, sin cambiar nada |
 
 ## Puesta en marcha (una vez)
 
@@ -24,15 +27,23 @@ Aplicación web para identificar en qué fase está cada contador de un centro d
 
 ## Usuarios
 
-- **Dar acceso**: en `fases-bt-datos` → *Settings* → *Collaborators and teams* (o miembros de la organización con un equipo) → añade a la persona con el rol **Read** (consulta) o **Write** (administrador).
-- **Cada usuario crea su token** (una vez): github.com → *Settings* → *Developer settings* → *Fine-grained tokens* → *Generate new token*:
-  - *Resource owner*: la organización.
-  - *Repository access*: *Only select repositories* → `fases-bt-datos`.
-  - *Permissions* → *Repository* → *Contents*: **Read-only** (consulta) o **Read and write** (administrador).
-  - Caducidad recomendada: 90 días.
-  - Si la organización exige aprobar los tokens, un propietario los aprueba en *Settings* → *Personal access tokens*.
-- Al abrir la aplicación se pega el token una vez. Se guarda solo en ese navegador y solo se envía a `api.github.com`.
-- **Quitar acceso**: quita a la persona del repositorio de datos. Su token deja de servir para la aplicación.
+**Primera vez (administrador):**
+1. Edita tu token en github.com → *Settings* → *Developer settings* → *Fine-grained tokens* → tu token → *Edit*: en *Repository access* deja **`fases-bt-datos` y `fases-bt`**, con *Contents: Read and write*. Guarda.
+2. Abre la aplicación → *Administrador: entrar con el token de GitHub* → pega el token.
+3. Pestaña **Usuarios** → crea **tu usuario** como *Administrador* (con tu contraseña). Sal y entra ya con usuario y contraseña.
+
+**Usuarios de consulta:**
+1. Crea un token nuevo: *Generate new token* → *Only select repositories* → **solo `fases-bt-datos`** → *Contents: Read-only* → caducidad 1 año, por ejemplo.
+2. En **Usuarios** → recuadro *Token de los usuarios de consulta* → pégalo y guarda (una sola vez).
+3. Crea cada usuario con rol *Consulta* y una contraseña (botón *Generar*). Dásela en persona o por teléfono.
+
+**Olvido de contraseña:** *Nueva contraseña* en su fila. **Cambiar la tuya** (administradores): botón *Cambiar contraseña* arriba.
+
+**Quitar el acceso del todo:** borra al usuario y, como podría haber guardado una copia, genera en GitHub un token nuevo para su rol y borra el viejo. Después guarda el nuevo (consulta: recuadro del token; administrador: entra con el token nuevo) y pulsa *Nueva contraseña* en los usuarios de ese rol.
+
+**Caducidad de los tokens:** cuando caduca un token, sus usuarios no pueden entrar. Genera uno nuevo y haz lo mismo que al quitar un acceso.
+
+Usa contraseñas largas (mínimo 10 caracteres; mejor las del botón *Generar*): `usuarios.json` es público y una contraseña corta se podría adivinar probando.
 
 ## Uso diario
 
@@ -47,7 +58,7 @@ Aplicación web para identificar en qué fase está cada contador de un centro d
 ## Seguridad
 
 - Este repositorio es **público**: no subas nunca contraseñas, `clave*.dat`, configuraciones reales del FTP ni datos de contadores (`.gitignore` ya excluye los habituales).
-- La página de la aplicación es pública, pero no contiene datos: sin un token con acceso a `fases-bt-datos` no se ve ningún centro.
+- La página de la aplicación es pública, pero no contiene datos: sin usuario y contraseña (o un token con acceso a `fases-bt-datos`) no se ve ningún centro. `usuarios.json` solo tiene datos cifrados; la herramienta de subida nunca lo sobrescribe.
 - El historial de commits de `fases-bt-datos` es el registro de quién cambió qué y cuándo.
 
 ## Actualizar la aplicación (control de versiones)

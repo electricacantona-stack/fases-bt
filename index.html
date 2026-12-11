@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.17.1">
+<meta name="version" content="1.18.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -70,30 +70,34 @@ body.ro #ct-new,body.ro #ct-import,body.ro label[for=ct-import],body.ro [data-ct
 <style>
 body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!important}
 #gh-login{min-height:100vh;display:grid;place-items:center;background:var(--panel);padding:16px}
-#gh-login form{background:var(--bg);border:1px solid var(--ink);border-top:6px solid var(--ink);padding:28px;width:min(560px,100%);display:grid;gap:14px}
+#gh-login .glbox{background:var(--bg);border:1px solid var(--ink);border-top:6px solid var(--ink);padding:28px;width:min(560px,100%);display:grid;gap:14px}
 #gh-login h1{font-size:30px}#gh-login ol{margin:0;padding-left:20px;font-size:14px}#gh-login li{margin:3px 0}
+#gh-login form{display:grid;gap:14px}
 #gh-login label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}#gh-login label.row{display:flex;align-items:center;gap:10px}
 </style>
-<section id="gh-login" hidden><form id="gh-form" autocomplete="off">
+<section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.17.1</span></h1>
-  <p class="small" style="margin:0">Entra con tu cuenta de GitHub. Necesitas acceso al repositorio de datos <b id="gh-repo"></b> y un token personal.</p>
-  <label>Token de GitHub<input type="password" id="gh-token" required placeholder="github_pat_…"></label>
-  <label class="row" style="color:var(--ink);font-weight:400"><input type="checkbox" id="gh-keep" style="width:22px;height:22px"> Recordar en este equipo (si no, se olvida al cerrar el navegador)</label>
-  <p class="small" id="gh-err" style="color:var(--red);margin:0;min-height:1.2em" aria-live="polite"></p>
-  <button class="pri" type="submit">Entrar</button>
-  <details><summary class="small"><b>Cómo conseguir tu token (una vez)</b></summary><ol>
-    <li>Abre <a href="https://github.com/settings/personal-access-tokens/new">github.com → Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
-    <li><b>Resource owner</b>: la organización dueña del repositorio de datos.</li>
-    <li><b>Repository access</b>: «Only select repositories» y elige solo el repositorio de datos.</li>
-    <li><b>Permissions → Repository → Contents</b>: «Read and write» si eres administrador, «Read-only» si eres de consulta.</li>
-    <li>Caducidad: 90 días, por ejemplo. Genera el token, cópialo y pégalo aquí.</li>
-  </ol><p class="small mute">El token solo se guarda en este navegador y solo se envía a GitHub. Los datos de los contadores no salen de tu ordenador.</p></details>
-</form></section>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.18.0</span></h1>
+  <form id="gh-form" autocomplete="on">
+    <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+    <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
+    <label class="row" style="color:var(--ink);font-weight:400"><input type="checkbox" id="gh-keep" style="width:22px;height:22px"> Recordar en este equipo (si no, se cierra la sesión al cerrar el navegador)</label>
+    <p class="small" id="gh-err" style="color:var(--red);margin:0;min-height:1.2em" aria-live="polite"></p>
+    <button class="pri" type="submit" id="gh-enter">Entrar</button>
+    <p class="small mute" style="margin:0">¿No tienes usuario o lo has olvidado? Pídeselo al administrador.</p>
+  </form>
+  <details id="gh-tdet"><summary class="small"><b>Administrador: entrar con el token de GitHub</b></summary>
+    <form id="gh-tform" autocomplete="off">
+      <p class="small" style="margin:6px 0">Solo para el administrador (por ejemplo, la primera vez, para crear los usuarios). Token con acceso a <b id="gh-repo"></b>.</p>
+      <label>Token de GitHub<input type="password" id="gh-token" required placeholder="github_pat_…"></label>
+      <button type="submit" id="gh-tenter">Entrar con token</button>
+    </form>
+  </details>
+</div></section>
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.17.1</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.18.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -398,6 +402,7 @@ tr.sel td{background:rgba(200,30,30,.06)}
     </div>
     <div class="row" style="margin-top:12px"><button class="pri" type="submit">Crear usuario</button></div>
   </form>
+  <div class="box" id="usr-tok" hidden style="margin-top:12px"></div>
   <p class="small" id="usr-msg" aria-live="polite"></p>
   <div id="usr-out"></div>
 </div></section>
@@ -439,7 +444,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.17.1</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.18.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1246,7 +1251,7 @@ if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName,
 </script>
 <script>
 {
-const APP_VERSION = '1.17.1';
+const APP_VERSION = '1.18.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -2816,8 +2821,173 @@ $('#t-weak').onchange = renderTopo;
 
 // ---- Modo GitHub: acceso con cuenta de GitHub y datos compartidos en un repositorio privado ----
 const GH_API = 'https://api.github.com';
-const ghStore = { get() { try { return localStorage.getItem('fasesBT.gh.token') || sessionStorage.getItem('fasesBT.gh.token') || ''; } catch (e) { return ''; } },
-  set(t, keep) { try { (keep ? localStorage : sessionStorage).setItem('fasesBT.gh.token', t); } catch (e) {} },
+// ---- Acceso con usuario y contraseña (v1.18.0) ----
+// GitHub Pages no puede comprobar contraseñas, así que cada usuario tiene en usuarios.json (repositorio público de la
+// aplicación) su token de GitHub cifrado con su contraseña (PBKDF2-SHA256 600 000 vueltas + AES-GCM 256). Solo quien sabe
+// la contraseña puede descifrarlo. El nombre de usuario tampoco se ve: se guarda su huella (SHA-256).
+// Administradores: token con escritura en los dos repositorios. Consulta: token de solo lectura del repositorio de datos.
+// La lista legible de usuarios y el token de consulta están en usuarios.json del repositorio de datos (privado).
+const CU = { pub: null, dir: null, pubSha: null, dirSha: null };
+const tEnc = new TextEncoder(), tDec = new TextDecoder();
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+function appRepoDeUrl() { const m = /^([\w-]+)\.github\.io$/i.exec(location.hostname); const seg = location.pathname.split('/').filter(Boolean)[0]; return m ? `${m[1]}/${seg && !/\.html?$/.test(seg) ? seg : m[1] + '.github.io'}` : ''; }
+async function claveDe(pass, salt, iter) {
+  const k = await crypto.subtle.importKey('raw', tEnc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function huella(pepper, usuario) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', tEnc.encode(pepper + ':' + String(usuario).trim().toLowerCase()))); return [...h].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function sellar(pub, plano, pass) {
+  const salt = rnd(16), iv = rnd(12), k = await claveDe(pass, salt, pub.iter);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, tEnc.encode(JSON.stringify(plano))));
+  return { salt: u8b64(salt), iv: u8b64(iv), ct: u8b64(ct) };
+}
+async function abrirSello(pub, e, pass) {
+  const k = await claveDe(pass, unb64(e.salt), pub.iter);
+  return JSON.parse(tDec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(e.iv) }, k, unb64(e.ct))));
+}
+// usuarios.json público: primero por la API de GitHub (al momento), si no, el de la página (puede tardar unos minutos)
+async function leerPub(force) {
+  if (CU.pub && !force) return CU.pub;
+  let j = null;
+  if (GH.app) try { const r = await fetch(`${GH_API}/repos/${GH.app}/contents/usuarios.json?ref=${encodeURIComponent(GH.branch || 'main')}&t=${Date.now()}`, { headers: { Accept: 'application/vnd.github.raw' }, cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) {}
+  if (!j) try { const r = await fetch('usuarios.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) {}
+  CU.pub = j && Array.isArray(j.cuentas) ? j : null;
+  return CU.pub;
+}
+async function cuentaLogin(usuario, pass, keep) {
+  const err = $('#gh-err'); err.textContent = ''; const btn = $('#gh-enter'); btn.disabled = true; btn.textContent = 'Comprobando…';
+  try {
+    usuario = usuario.trim();
+    const pub = await leerPub(true);
+    if (!pub) throw new Error('Todavía no hay usuarios creados. El administrador tiene que entrar una vez con su token de GitHub (abajo) y crearlos en «Usuarios».');
+    const id = await huella(pub.pepper, usuario);
+    const e = pub.cuentas.find(c => c.id === id);
+    let p = null;
+    if (e) try { p = await abrirSello(pub, e, pass); } catch (x) { p = null; }
+    else await claveDe(pass, rnd(16), pub.iter); // mismo tiempo si el usuario no existe
+    if (!p || !p.token) throw new Error('Usuario o contraseña incorrectos.');
+    $('#gh-pass').value = '';
+    await ghLogin(p.token, keep, false, { id, usuario: p.usuario || usuario, nombre: p.nombre || '', rol: p.rol === 'admin' ? 'admin' : 'consulta' });
+  } catch (x) { err.textContent = x.message; }
+  finally { btn.disabled = false; btn.textContent = 'Entrar'; }
+}
+async function cuentaSigue(c) { try { const pub = await leerPub(true); return !pub || pub.cuentas.some(x => x.id === c.id); } catch (e) { return true; } }
+// Lista de usuarios (privada) y token de consulta, en el repositorio de datos
+async function leerDir() {
+  try { const r = await gh('GET', `/repos/${GH.repo}/contents/usuarios.json?ref=${encodeURIComponent(GH.branch)}`); CU.dirSha = r.sha; CU.dir = JSON.parse(b64utf8(r.content)); }
+  catch (e) { if (e.status !== 404) throw e; CU.dirSha = null; CU.dir = { cuentas: [], token_consulta: '' }; }
+  if (!Array.isArray(CU.dir.cuentas)) CU.dir.cuentas = [];
+  return CU.dir;
+}
+const b64utf8 = b => tDec.decode(unb64(String(b).replace(/\s/g, '')));
+const utf8b64 = s => u8b64(tEnc.encode(s));
+async function escribirJSON(repo, sha, obj, msg) {
+  const r = await gh('PUT', `/repos/${repo}/contents/usuarios.json`, { message: msg, content: utf8b64(JSON.stringify(obj, null, 1) + '\n'), branch: GH.branch, ...(sha ? { sha } : {}) });
+  return r.content.sha;
+}
+// Guarda los dos archivos. El público necesita que el token del administrador pueda escribir también en el repositorio de la aplicación.
+async function guardarCuentas(pub, dir, msg) {
+  if (!GH.app) throw new Error('No sé cuál es el repositorio de la aplicación: añade "repo_app": "usuario/fases-bt" en config.json.');
+  let pubSha = null;
+  try { pubSha = (await gh('GET', `/repos/${GH.app}/contents/usuarios.json?ref=${encodeURIComponent(GH.branch)}`)).sha; } catch (e) { if (e.status !== 404) throw permisoApp(e); }
+  try { await escribirJSON(GH.app, pubSha, pub, msg); }
+  catch (e) { throw permisoApp(e); }
+  CU.dirSha = await escribirJSON(GH.repo, CU.dirSha, dir, msg);
+  CU.pub = pub; CU.dir = dir;
+}
+function permisoApp(e) {
+  if (e.status === 403 || e.status === 404) { const x = new Error(`Tu token no puede escribir en ${GH.app}. En GitHub → Settings → Developer settings → Fine-grained tokens → tu token → Edit: en «Repository access» añade ${GH.app} y deja «Contents: Read and write». Guarda y vuelve a intentarlo.`); x.status = e.status; return x; }
+  return e;
+}
+function nuevoPub() { return { version: 1, kdf: 'PBKDF2-SHA256', iter: 600000, pepper: u8b64(rnd(16)), cuentas: [] }; }
+async function ghUsers() {
+  $('#usr-form').hidden = false; $('#usr-tok').hidden = false;
+  $('#usr-out').innerHTML = '<p class="small mute">Leyendo usuarios…</p>';
+  try { await leerDir(); await leerPub(true); renderUsuariosGH(); }
+  catch (e) { $('#usr-out').innerHTML = `<p class="note small">No se pudo leer la lista de usuarios: ${esc(e.message)}</p>`; }
+}
+let cuDel = null;
+function renderUsuariosGH() {
+  const d = CU.dir;
+  $('#usr-tok').innerHTML = `<h3 style="margin:0 0 6px">Token de los usuarios de consulta</h3>
+    <p class="small" style="margin:0 0 8px">${d.token_consulta ? `Guardado (${esc(d.token_consulta.slice(0, 11))}…).` : '<span class="warn-t">Sin guardar: hace falta para crear usuarios de consulta.</span>'} Créalo en GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token: <b>solo el repositorio ${esc(GH.repo)}</b>, permiso <b>Contents: Read-only</b>.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><input type="password" id="usr-tokv" placeholder="github_pat_… (solo lectura)" style="flex:1;min-width:240px"><button type="button" id="usr-toks">${d.token_consulta ? 'Cambiar token de consulta' : 'Guardar token de consulta'}</button></div>
+    <p class="small mute" style="margin:6px 0 0">Si lo cambias, pulsa «Nueva contraseña» en cada usuario de consulta para que reciba el nuevo.</p>`;
+  $('#usr-toks').onclick = guardarTokenConsulta;
+  $('#usr-msg').style.color = '';
+  const filas = d.cuentas.slice().sort((a, b) => a.usuario.localeCompare(b.usuario)).map(u => `<tr><td><b>${esc(u.usuario)}</b>${GH.cuenta && GH.cuenta.id === u.id ? ' <span class="small mute">(tú)</span>' : ''}</td><td>${esc(u.nombre || '')}</td><td>${u.rol === 'admin' ? 'Administrador' : 'Consulta'}</td><td class="small">${esc((u.actualizado || u.creado || '').slice(0, 16).replace('T', ' '))}${u.por ? ' · ' + esc(u.por) : ''}</td>
+    <td><div class="acts"><button type="button" data-gureset="${esc(u.id)}">Nueva contraseña</button><button type="button" data-gudel="${esc(u.id)}">${cuDel === u.id ? 'Confirmar borrado' : 'Borrar'}</button></div></td></tr>`).join('');
+  $('#usr-out').innerHTML = d.cuentas.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Última modificación</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>
+    <p class="small mute">Para quitar del todo el acceso a alguien: bórralo y, en GitHub, genera un token nuevo para su rol (y borra el viejo); luego pulsa «Nueva contraseña» en los usuarios de ese rol.</p>`
+    : '<p class="note small">Todavía no hay usuarios. Crea primero el tuyo como <b>Administrador</b>: se guardará con el token con el que has entrado.</p>';
+}
+async function guardarTokenConsulta() {
+  const t = $('#usr-tokv').value.trim();
+  if (!/^(github_pat_|ghp_)\w{20,}$/.test(t)) return usrMsg('Pega un token de GitHub válido (empieza por github_pat_).', true);
+  try {
+    const repo = await gh('GET', `/repos/${GH.repo}`, null, t).catch(e => { throw new Error(e.status === 401 ? 'GitHub dice que ese token no es válido.' : `Ese token no puede leer ${GH.repo}.`); });
+    if (repo.permissions && repo.permissions.push) return usrMsg('Ese token puede escribir: para consulta usa uno de solo lectura (Contents: Read-only).', true);
+    await leerDir(); CU.dir.token_consulta = t;
+    CU.dirSha = await escribirJSON(GH.repo, CU.dirSha, CU.dir, `Fases BT: token de consulta (${GH.login})`);
+    usrMsg('Token de consulta guardado.'); renderUsuariosGH();
+  } catch (e) { usrMsg(esc(e.message), true); }
+}
+async function tokenParaRol(rol) {
+  if (rol === 'admin') return GH.token;
+  if (!CU.dir.token_consulta) throw new Error('Guarda antes el token de los usuarios de consulta (recuadro de arriba).');
+  return CU.dir.token_consulta;
+}
+async function crearCuentaGH(usuario, nombre, rol, pass) {
+  if (!/^[A-Za-z0-9._@\-]{3,40}$/.test(usuario)) throw new Error('El usuario debe tener de 3 a 40 letras, números o . _ @ -');
+  if (pass.length < 10) throw new Error('La contraseña debe tener al menos 10 caracteres.');
+  await leerDir(); const pub = (await leerPub(true)) ? JSON.parse(JSON.stringify(CU.pub)) : nuevoPub();
+  const id = await huella(pub.pepper, usuario);
+  if (CU.dir.cuentas.some(c => c.id === id) || pub.cuentas.some(c => c.id === id)) throw new Error(`Ya existe el usuario ${usuario}.`);
+  const token = await tokenParaRol(rol);
+  pub.cuentas.push(Object.assign({ id }, await sellar(pub, { usuario, nombre, rol, token }, pass)));
+  const dir = JSON.parse(JSON.stringify(CU.dir)), ahora = new Date().toISOString();
+  dir.cuentas.push({ id, usuario, nombre, rol, creado: ahora, por: GH.login });
+  await guardarCuentas(pub, dir, `Fases BT: usuario ${usuario} (${GH.login})`);
+}
+async function resetCuentaGH(id, pass) {
+  await leerDir(); const pub = JSON.parse(JSON.stringify(await leerPub(true) || nuevoPub()));
+  const u = CU.dir.cuentas.find(c => c.id === id); if (!u) throw new Error('Ese usuario ya no existe.');
+  const token = await tokenParaRol(u.rol), s = await sellar(pub, { usuario: u.usuario, nombre: u.nombre, rol: u.rol, token }, pass);
+  const i = pub.cuentas.findIndex(c => c.id === id); if (i >= 0) pub.cuentas[i] = Object.assign({ id }, s); else pub.cuentas.push(Object.assign({ id }, s));
+  const dir = JSON.parse(JSON.stringify(CU.dir)); Object.assign(dir.cuentas.find(c => c.id === id), { actualizado: new Date().toISOString(), por: GH.login });
+  await guardarCuentas(pub, dir, `Fases BT: contraseña de ${u.usuario} (${GH.login})`);
+  return u;
+}
+async function borrarCuentaGH(id) {
+  await leerDir(); const pub = JSON.parse(JSON.stringify(await leerPub(true) || nuevoPub()));
+  const u = CU.dir.cuentas.find(c => c.id === id);
+  pub.cuentas = pub.cuentas.filter(c => c.id !== id);
+  const dir = JSON.parse(JSON.stringify(CU.dir)); dir.cuentas = dir.cuentas.filter(c => c.id !== id);
+  await guardarCuentas(pub, dir, `Fases BT: borrado el usuario ${u ? u.usuario : id} (${GH.login})`);
+  return u;
+}
+function openPassGH() {
+  const d = $('#pw-dlg'); $('#pw-err').textContent = ''; d.querySelector('form').reset();
+  d.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    const n = $('#pw-new').value;
+    if (n !== $('#pw-new2').value) { $('#pw-err').textContent = 'Las dos contraseñas nuevas no coinciden.'; return; }
+    if (n.length < 10) { $('#pw-err').textContent = 'Mínimo 10 caracteres.'; return; }
+    try {
+      const pub = JSON.parse(JSON.stringify(await leerPub(true))), e0 = pub.cuentas.find(c => c.id === GH.cuenta.id);
+      let p; try { p = await abrirSello(pub, e0, $('#pw-old').value); } catch (x) { throw new Error('La contraseña actual no es correcta.'); }
+      Object.assign(e0, await sellar(pub, p, n));
+      await leerDir();
+      const dir = JSON.parse(JSON.stringify(CU.dir)), u = dir.cuentas.find(c => c.id === GH.cuenta.id); if (u) Object.assign(u, { actualizado: new Date().toISOString(), por: GH.login });
+      await guardarCuentas(pub, dir, `Fases BT: ${GH.login} cambia su contraseña`);
+      d.close(); flash('Contraseña cambiada.');
+    } catch (x) { $('#pw-err').textContent = x.message; }
+  };
+  d.showModal();
+}
+const ghStore = { get() { let v = ''; try { v = localStorage.getItem('fasesBT.gh.token') || sessionStorage.getItem('fasesBT.gh.token') || ''; } catch (e) {} if (!v) return null; try { const o = JSON.parse(v); if (o && o.token) return o; } catch (e) {} return { token: v, keep: !!localStorage.getItem('fasesBT.gh.token'), cuenta: null }; },
+  set(o, keep) { try { localStorage.removeItem('fasesBT.gh.token'); sessionStorage.removeItem('fasesBT.gh.token'); (keep ? localStorage : sessionStorage).setItem('fasesBT.gh.token', JSON.stringify(o)); } catch (e) {} },
   clear() { try { localStorage.removeItem('fasesBT.gh.token'); sessionStorage.removeItem('fasesBT.gh.token'); } catch (e) {} } };
 async function gh(method, path, body, token) {
   const r = await fetch(GH_API + path, { method, headers: { Authorization: 'Bearer ' + (token || GH.token), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
@@ -2866,7 +3036,7 @@ async function ghFlush() {
   ghBusy = false;
 }
 addEventListener('beforeunload', e => { if (REMOTE === 'gh' && (ghPending.centros || ghPending.cnc.size)) { ghFlush(); e.preventDefault(); } });
-async function ghLogin(token, keep, silent) {
+async function ghLogin(token, keep, silent, cuenta) {
   const err = $('#gh-err'); err.textContent = '';
   try {
     const u = await gh('GET', '/user', null, token);
@@ -2875,15 +3045,18 @@ async function ghLogin(token, keep, silent) {
     catch (e) { throw new Error(e.status === 404 ? `Tu token no tiene acceso al repositorio de datos ${GH.repo}. Pide acceso al administrador o revisa el token.` : e.message); }
     GH.token = token; GH.login = u.login; GH.nombre = u.name || u.login;
     GH.admin = !!(repo.permissions && (repo.permissions.push || repo.permissions.admin));
+    GH.cuenta = cuenta || null;
+    if (cuenta) { GH.login = cuenta.usuario; GH.nombre = cuenta.nombre || cuenta.usuario; GH.admin = GH.admin && cuenta.rol === 'admin'; }
     GH.branch = GH.branch || repo.default_branch || 'main';
-    ghStore.set(token, keep);
+    ghStore.set({ token, keep: !!keep, cuenta: cuenta || null }, keep);
     REMOTE = 'gh'; RO = !GH.admin;
     const st = await ghRead();
     centros = Array.isArray(st.data.centros) ? st.data.centros : []; sharedCnc = st.data.cnc || {};
     document.body.classList.remove('gh-wait'); $('#gh-login').hidden = true;
     document.body.classList.add('srv'); document.body.classList.toggle('ro', RO);
     $('#ftp-box').hidden = true; $('#acct').hidden = false; $('#acct-pass').hidden = true;
-    $('#acct-name').textContent = `${GH.nombre} (GitHub) · ${GH.admin ? 'administrador' : 'consulta'}`;
+    $('#acct-name').textContent = `${GH.nombre}${cuenta ? '' : ' (token de GitHub)'} · ${GH.admin ? 'administrador' : 'consulta'}`;
+    $('#acct-pass').hidden = !(cuenta && GH.admin); $('#acct-pass').onclick = () => openPassGH();
     $('#nav-usuarios').hidden = !GH.admin;
     $('#acct-out').onclick = () => { ghStore.clear(); location.reload(); };
     renderCentros(); renderChecklist(); lockRO();
@@ -2891,12 +3064,12 @@ async function ghLogin(token, keep, silent) {
     iniciarPaquetes();
     if (cfg.cnc && ds) { mergeCfg(getCncCfg(cfg.cnc)); applyCentro(); rebuild(); run(); }
   } catch (e) {
-    if (e.status === 401) { ghStore.clear(); err.textContent = 'El token no es válido o ha caducado.'; }
+    if (e.status === 401) { ghStore.clear(); err.textContent = cuenta ? 'El acceso de tu usuario ha caducado (token de GitHub caducado o revocado). Avisa al administrador.' : 'El token no es válido o ha caducado.'; }
     else err.textContent = e.message;
     if (silent) { document.body.classList.add('gh-wait'); $('#gh-login').hidden = false; }
   }
 }
-async function ghUsers() {
+async function ghUsersColab() {
   $('#usr-form').hidden = true;
   $('#usr-msg').innerHTML = `Los usuarios se gestionan en GitHub: <a href="https://github.com/${esc(GH.repo)}/settings/access">acceso al repositorio ${esc(GH.repo)}</a>. Permiso <b>Read</b> = consulta; <b>Write</b> o superior = administrador.`;
   try {
@@ -2910,12 +3083,20 @@ async function ghInit() {
   let c = null;
   try { const r = await fetch('config.json', { cache: 'no-store' }); if (r.ok) c = await r.json(); } catch (e) {}
   if (!c || !/^[\w.-]+\/[\w.-]+$/.test(c.repo_datos || '')) return;
-  GH = { repo: c.repo_datos, branch: c.rama || '' };
+  GH = { repo: c.repo_datos, branch: c.rama || '', app: c.repo_app || appRepoDeUrl() };
   $('#gh-repo').textContent = GH.repo;
-  $('#gh-form').onsubmit = e => { e.preventDefault(); const t = $('#gh-token').value.trim(); if (t) ghLogin(t, $('#gh-keep').checked); };
-  const t = ghStore.get();
-  if (t) ghLogin(t, !!localStorage.getItem('fasesBT.gh.token'), true);
-  else { document.body.classList.add('gh-wait'); $('#gh-login').hidden = false; }
+  $('#gh-form').onsubmit = e => { e.preventDefault(); cuentaLogin($('#gh-user').value, $('#gh-pass').value, $('#gh-keep').checked); };
+  $('#gh-tform').onsubmit = e => { e.preventDefault(); const t = $('#gh-token').value.trim(); if (t) ghLogin(t, $('#gh-keep').checked); };
+  const ses = ghStore.get();
+  if (ses && ses.token) {
+    if (ses.cuenta && !(await cuentaSigue(ses.cuenta))) { ghStore.clear(); mostrarLogin('Tu usuario ya no existe o ha cambiado. Vuelve a entrar.'); return; }
+    ghLogin(ses.token, ses.keep, true, ses.cuenta);
+  } else mostrarLogin();
+}
+function mostrarLogin(msg) {
+  document.body.classList.add('gh-wait'); $('#gh-login').hidden = false;
+  if (msg) $('#gh-err').textContent = msg;
+  setTimeout(() => { try { $('#gh-user').focus(); } catch (e) {} }, 50);
 }
 
 // ---- Sesión, contraseña y usuarios (solo con servidor) ----
@@ -2967,12 +3148,26 @@ const usrMsg = (t, bad) => { const el = $('#usr-msg'); el.innerHTML = t; el.styl
 $('#usr-gen').onclick = () => { $('#usr-pass').value = genPass(); };
 $('#usr-form').onsubmit = async e => {
   e.preventDefault();
+  if (REMOTE === 'gh') {
+    const u = $('#usr-user').value.trim(), p = $('#usr-pass').value, btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try { await crearCuentaGH(u, $('#usr-name').value.trim(), $('#usr-rol').value, p); usrMsg(`Usuario <b>${esc(u)}</b> creado. Contraseña: <code>${esc(p)}</code>. Dásela por un canal seguro (en persona o por teléfono, no por correo). Puede tardar 1 o 2 minutos en poder entrar.`); e.target.reset(); renderUsuariosGH(); }
+    catch (er) { usrMsg(esc(er.message), true); }
+    finally { btn.disabled = false; }
+    return;
+  }
   const body = { usuario: $('#usr-user').value.trim(), nombre: $('#usr-name').value.trim(), rol: $('#usr-rol').value, clave: $('#usr-pass').value };
   try { await api('POST', '/api/usuarios', body); usrMsg(`Usuario <b>${esc(body.usuario)}</b> creado. Contraseña temporal: <code>${esc(body.clave)}</code>. Dásela por un canal seguro; tendrá que cambiarla al entrar.`); e.target.reset(); loadUsers(); }
   catch (er) { usrMsg(esc(er.message), true); }
 };
 $('#usr-out').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.gureset) { try { const p = genPass(); const u = await resetCuentaGH(b.dataset.gureset, p); usrMsg(`Nueva contraseña para <b>${esc(u.usuario)}</b>: <code>${esc(p)}</code>. Dásela por un canal seguro.`); renderUsuariosGH(); } catch (er) { usrMsg(esc(er.message), true); } return; }
+  if (b.dataset.gudel) {
+    if (cuDel !== b.dataset.gudel) { cuDel = b.dataset.gudel; return renderUsuariosGH(); }
+    try { const u = await borrarCuentaGH(cuDel); usrMsg(`Usuario <b>${esc(u ? u.usuario : '')}</b> borrado.`); } catch (er) { usrMsg(esc(er.message), true); }
+    cuDel = null; renderUsuariosGH(); return;
+  }
   try {
     if (b.dataset.ureset) { const p = genPass(); await api('PUT', '/api/usuarios/' + encodeURIComponent(b.dataset.ureset), { clave: p }); usrMsg(`Nueva contraseña temporal para <b>${esc(b.dataset.ureset)}</b>: <code>${esc(p)}</code>`); }
     else if (b.dataset.uact) { await api('PUT', '/api/usuarios/' + encodeURIComponent(b.dataset.uact), { activo: b.dataset.v === '1' }); usrMsg(''); }

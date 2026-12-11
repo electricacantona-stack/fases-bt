@@ -1,4 +1,5 @@
 {
   "repo_datos": "electricacantona-stack/fases-bt-datos",
-  "rama": "main"
+  "rama": "main",
+  "repo_app": "electricacantona-stack/fases-bt"
 }

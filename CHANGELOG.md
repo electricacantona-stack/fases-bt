@@ -5,6 +5,13 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.18.0 — 2026-12-11
+- Acceso con **usuario y contraseña** en lugar de pegar un token de GitHub. Cada usuario lleva su token cifrado con su contraseña en `usuarios.json` del repositorio público (PBKDF2-SHA256 600 000 vueltas + AES-GCM 256); los nombres de usuario solo aparecen como huella.
+- Pestaña *Usuarios* (administradores): crear usuarios (administrador o consulta), *Nueva contraseña*, *Borrar*, y el token de solo lectura de los usuarios de consulta. Lista legible en `usuarios.json` del repositorio de datos (privado).
+- Los administradores pueden cambiar su contraseña. Si se borra a un usuario, su sesión recordada se cierra al abrir la aplicación.
+- La entrada con token de GitHub queda como opción del administrador (primera vez).
+- Los commits de datos llevan el usuario de la aplicación.
+
 ### v1.17.1 — 2026-12-10
 - Lee los S14 de Circutor versión 3.1.c, con tensiones y corrientes como `V1 V2 V3` e `I1 I2 I3` (antes solo `L1v`/`L1i`): el supervisor de BORRAXEIROS salía con 0 lecturas. También acepta `VL1`/`IL1` y `U1`. `Simp` se usa como potencia si no viene `Pimp`.
 
@@ -137,6 +144,9 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 - Descarga incremental por concentrador, extensión por contenido, .gz y .zip, programación en Windows.
 
 ## Herramientas
+
+### subir_a_github v1.0.4 — 2026-12-11
+- No sube nunca `usuarios.json` (lo gestiona la aplicación), para no pisar los usuarios creados.
 
 ### subir_a_github v1.0.3 — 2026-12-10
 - La Release crea antes la etiqueta vX.Y.Z y reintenta si GitHub responde 500 (comprobando si ya se creó). Si el commit ya está subido, al volver a ejecutar dice «No hay cambios» y solo crea la Release.

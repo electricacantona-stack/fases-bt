@@ -1,5 +1,5 @@
 ﻿<#
-  Subida automática a GitHub · Fases y salidas BT · herramienta v1.0.3
+  Subida automática a GitHub · Fases y salidas BT · herramienta v1.0.4
 
   Sube el contenido de esta carpeta al repositorio de GitHub en UN solo commit con el mensaje
   "vX.Y.Z: resumen" (X.Y.Z sale del archivo VERSION) y, si quieres, crea la Release vX.Y.Z con
@@ -28,7 +28,7 @@ $TokenFile = Join-Path $Aqui 'token_github.dat'
 $Repo = "$Propietario/$Repositorio"
 
 # Archivos que nunca se suben (contraseñas, tokens, registros, datos)
-$Excluir = @('token_github.dat', 'clave.dat', 'clave_correo.dat', 'clave_ia.dat', 'ftp_config.local.json')
+$Excluir = @('usuarios.json', 'token_github.dat', 'clave.dat', 'clave_correo.dat', 'clave_ia.dat', 'ftp_config.local.json')
 $ExcluirRe = '(^|/)(\.git|datos|datos_servidor|_estado)(/|$)|\.log$|\.tmp$|(^|/)clave[^/]*\.dat$'
 
 $TokenRe = '^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$'
