@@ -1,4 +1,4 @@
-﻿AGENTE DE DESCARGA FTP · FASES Y SALIDAS BT · v1.5.0 (servicio local v1.2.0)
+﻿AGENTE DE DESCARGA FTP · FASES Y SALIDAS BT · v1.5.1 (servicio local v1.2.1)
 ============================================
 Funciona solo con Windows (PowerShell y curl.exe, que ya vienen instalados). No necesita la app de escritorio de Claude.
 

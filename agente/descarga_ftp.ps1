@@ -1,5 +1,5 @@
 ﻿<#
-  Agente de descarga FTP · Fases y salidas BT · v1.5.0
+  Agente de descarga FTP · Fases y salidas BT · v1.5.1
   Descarga de informes del FTP de telegestión a una carpeta local, un subcarpeta por concentrador.
   Admite varios FTP (uno por distribuidora, lista "ftps" de ftp_config.json) que descargan a la MISMA carpeta.
 
@@ -42,7 +42,7 @@ param(
   [switch]$Desinstalar
 )
 $ErrorActionPreference = 'Stop'
-$VersionAgente = '1.5.0'
+$VersionAgente = '1.5.1'
 # En PowerShell 5.1 $PSScriptRoot no existe aún al leer los parámetros: la ruta se calcula aquí
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Config) { $Config = Join-Path $Aqui 'ftp_config.json' }
@@ -50,10 +50,12 @@ if (-not [IO.Path]::IsPathRooted($Config)) { $Config = Join-Path (Get-Location).
 $Config = [IO.Path]::GetFullPath($Config)
 $TareaWindows = 'Fases BT - descarga FTP'
 
+# En PowerShell 5.1 @($null).Count vale 1: las listas que pueden no existir se cuentan con esta función
+function Elementos($x) { if ($null -eq $x) { return ,@() }; return ,@(@($x) | Where-Object { $null -ne $_ }) }
 function Leer-Config {
   if (-not (Test-Path $Config)) { throw "No encuentro $Config" }
   $c = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json
-  if (-not $c.servidor -and -not @($c.ftps).Count) { throw 'Falta "servidor" (o la lista "ftps") en ftp_config.json' }
+  if (-not $c.servidor -and -not (Elementos $c.ftps).Count) { throw 'Falta "servidor" (o la lista "ftps") en ftp_config.json' }
   if (-not $c.carpeta_local) { $c | Add-Member -NotePropertyName carpeta_local -NotePropertyValue 'C:\FasesBT\datos' -Force }
   if (-not $c.carpeta_remota) { $c | Add-Member -NotePropertyName carpeta_remota -NotePropertyValue '/' -Force }
   if (-not $c.protocolo) { $c | Add-Member -NotePropertyName protocolo -NotePropertyValue 'ftp' -Force }
@@ -78,8 +80,8 @@ function Leer-Secreto($ruta) {
 function Id-Seguro([string]$s) { return ($s -replace '[^A-Za-z0-9_-]', '_') }
 function Lista-Ftp($c, [switch]$Todos) {
   $l = @()
-  if (@($c.ftps).Count) {
-    foreach ($f in @($c.ftps)) {
+  if ((Elementos $c.ftps).Count) {
+    foreach ($f in (Elementos $c.ftps)) {
       if ($f.activo -eq $false -and -not $Todos) { continue }
       $o = $c | Select-Object * -ExcludeProperty ftps
       foreach ($p in $f.PSObject.Properties) { $o | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value -Force }

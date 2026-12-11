@@ -143,6 +143,9 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Agente de descarga (agente/descarga_ftp.ps1)
 
+### v1.5.1 y servicio local v1.2.1 — 2026-12-11
+- Corregido: con el `ftp_config.json` de siempre (un solo FTP, sin lista `ftps`), PowerShell 5.1 contaba una lista vacía como un elemento (`@($null).Count` = 1). El agente creaba un FTP sin nombre («ftp0») y buscaba la contraseña en `clave_ftp0.dat` en lugar de `clave.dat`: «Falta la contraseña de este FTP». El servicio mostraba «usuario (anónimo)» y «contraseña sin guardar».
+
 ### v1.5.0 — 2026-12-11
 - Varios FTP (lista `ftps` de `ftp_config.json`, uno por distribuidora) descargando a la misma carpeta; contraseña por FTP (`clave_<id>.dat`); `-Ftp <id>` para uno solo (descarga, `-Probar`, `-Diagnostico`, `-GuardarClave`).
 - Estado por FTP en `estado.json` (`ftps`) y qué FTP trae cada concentrador (`concentrador_ftp.json`). Si falla un FTP, los demás siguen.

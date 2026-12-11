@@ -1,5 +1,5 @@
 ﻿<#
-  Servicio local del agente · Fases y salidas BT · v1.2.0
+  Servicio local del agente · Fases y salidas BT · v1.2.1
 
   Deja que la aplicación web (GitHub Pages) use el agente de descarga de ESTE PC:
     - actualizar las descargas de los FTP al momento,
@@ -29,7 +29,7 @@ param(
   [switch]$QuitarAcceso
 )
 $ErrorActionPreference = 'Stop'
-$VersionServicio = '1.2.0'
+$VersionServicio = '1.2.1'
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Yo = $MyInvocation.MyCommand.Path
 $Config = Join-Path $Aqui 'ftp_config.json'
@@ -40,6 +40,8 @@ $ProtoKey = 'HKCU:\Software\Classes\fasesbt'
 $UrlApp = 'https://electricacantona-stack.github.io/fases-bt/'
 try { $u0 = (Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json).url_app; if ($u0) { $UrlApp = $u0 } } catch { }
 
+# En PowerShell 5.1 @($null).Count vale 1: las listas que pueden no existir se cuentan con esta función
+function Elementos($x) { if ($null -eq $x) { return ,@() }; return ,@(@($x) | Where-Object { $null -ne $_ }) }
 function Servicio-Activo {
   try { $r = Invoke-WebRequest -Uri "http://localhost:$Puerto/api/info" -UseBasicParsing -TimeoutSec 2; return $true }
   catch { if ($_.Exception.Response) { return $true }; return $false }   # 401 = está en marcha
@@ -143,7 +145,7 @@ function Clave-De($f) {
 function Leer-Ftps {
   $f = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json
   $l = @(); $legado = $false
-  if (@($f.ftps).Count) { $l = @($f.ftps) }
+  if ((Elementos $f.ftps).Count) { $l = Elementos $f.ftps }
   elseif ($f.servidor) { $legado = $true; $o = [ordered]@{ id = 'principal'; nombre = ''; archivo_clave = 'clave.dat' }; foreach ($k in $CamposLegado) { $o[$k] = $f.$k }; $l = @([pscustomobject]$o) }
   $out = @($l | ForEach-Object { $x = [ordered]@{}; foreach ($k in $CamposFtp) { $x[$k] = $_.$k }; $cl = Clave-De $_; $x.clave_guardada = (Test-Path $cl); $x.clave_fecha = $(if (Test-Path $cl) { (Get-Item $cl).LastWriteTime.ToString('s') } else { '' }); [pscustomobject]$x })
   return @{ config = $Config; carpeta_local = $f.carpeta_local; url_app = $UrlApp; legado = $legado; ftps = $out }
@@ -151,7 +153,7 @@ function Leer-Ftps {
 function Guardar-Ftps($b) {
   $f = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json
   $lista = @()
-  foreach ($x in @($b.ftps)) {
+  foreach ($x in (Elementos $b.ftps)) {
     $id = [string]$x.id
     if ($id -notmatch '^[A-Za-z0-9_-]{1,40}$') { throw "Identificador de FTP no válido: $id" }
     $srv = ([string]$x.servidor).Trim()
@@ -186,7 +188,7 @@ function Resumen-Ftp {
   # Datos de acceso al FTP de ftp_config.json, para revisarlos en la aplicación. Nunca la contraseña.
   try { $f = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return @{ error = "No se puede leer ftp_config.json: $($_.Exception.Message)" } }
   $clave = Join-Path $Aqui 'clave.dat'
-  if (@($f.ftps).Count) { $p = @($f.ftps)[0]; $clave = Clave-De $p; $f = [pscustomobject]@{ protocolo = $p.protocolo; servidor = $p.servidor; puerto = $p.puerto; usuario = $p.usuario; carpeta_remota = $p.carpeta_remota; carpeta_local = $f.carpeta_local; ftp_activo = $p.ftp_activo; ftp_epsv = $p.ftp_epsv; aceptar_certificado = $p.aceptar_certificado; usar_proxy = $p.usar_proxy; varios = @($f.ftps).Count } }
+  if ((Elementos $f.ftps).Count) { $p = (Elementos $f.ftps)[0]; $clave = Clave-De $p; $f = [pscustomobject]@{ protocolo = $p.protocolo; servidor = $p.servidor; puerto = $p.puerto; usuario = $p.usuario; carpeta_remota = $p.carpeta_remota; carpeta_local = $f.carpeta_local; ftp_activo = $p.ftp_activo; ftp_epsv = $p.ftp_epsv; aceptar_certificado = $p.aceptar_certificado; usar_proxy = $p.usar_proxy; varios = (Elementos $f.ftps).Count } }
   return @{ config = $Config; protocolo = $f.protocolo; servidor = $f.servidor; puerto = $f.puerto; usuario = $f.usuario; carpeta_remota = $f.carpeta_remota; carpeta_local = $f.carpeta_local
     ftp_activo = [bool]$f.ftp_activo; ftp_epsv = [bool]$f.ftp_epsv; aceptar_certificado = [bool]$f.aceptar_certificado; usar_proxy = [bool]$f.usar_proxy; varios = [int]$f.varios
     clave_guardada = (Test-Path $clave); clave_fecha = $(if (Test-Path $clave) { (Get-Item $clave).LastWriteTime.ToString('s') } else { '' }) }
