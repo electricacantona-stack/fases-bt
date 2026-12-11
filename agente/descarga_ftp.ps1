@@ -1,9 +1,12 @@
 ﻿<#
-  Agente de descarga FTP · Fases y salidas BT · v1.4.1
+  Agente de descarga FTP · Fases y salidas BT · v1.5.0
   Descarga de informes del FTP de telegestión a una carpeta local, un subcarpeta por concentrador.
+  Admite varios FTP (uno por distribuidora, lista "ftps" de ftp_config.json) que descargan a la MISMA carpeta.
 
   Uso (desde la carpeta del script):
     powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1 -GuardarClave   # una vez: guarda la contraseña cifrada
+    ... -GuardarClave -Ftp <id>   con varios FTP: contraseña de ese FTP (el id es el de la distribuidora en la aplicación)
+    ... -Ftp <id>                 solo ese FTP (descarga, -Probar o -Diagnostico)
     powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1 -Probar         # lista el servidor sin descargar
     powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1 -Diagnostico    # revisa toda la configuración del FTP
     powershell -ExecutionPolicy Bypass -File .\descarga_ftp.ps1                 # descarga lo nuevo
@@ -28,6 +31,7 @@
 [CmdletBinding()]
 param(
   [string]$Config = '',
+  [string]$Ftp = '',
   [switch]$GuardarClave,
   [switch]$GuardarClaveCorreo,
   [switch]$GuardarClaveIA,
@@ -38,7 +42,7 @@ param(
   [switch]$Desinstalar
 )
 $ErrorActionPreference = 'Stop'
-$VersionAgente = '1.4.1'
+$VersionAgente = '1.5.0'
 # En PowerShell 5.1 $PSScriptRoot no existe aún al leer los parámetros: la ruta se calcula aquí
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Config) { $Config = Join-Path $Aqui 'ftp_config.json' }
@@ -49,7 +53,7 @@ $TareaWindows = 'Fases BT - descarga FTP'
 function Leer-Config {
   if (-not (Test-Path $Config)) { throw "No encuentro $Config" }
   $c = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json
-  if (-not $c.servidor) { throw 'Falta "servidor" en ftp_config.json' }
+  if (-not $c.servidor -and -not @($c.ftps).Count) { throw 'Falta "servidor" (o la lista "ftps") en ftp_config.json' }
   if (-not $c.carpeta_local) { $c | Add-Member -NotePropertyName carpeta_local -NotePropertyValue 'C:\FasesBT\datos' -Force }
   if (-not $c.carpeta_remota) { $c | Add-Member -NotePropertyName carpeta_remota -NotePropertyValue '/' -Force }
   if (-not $c.protocolo) { $c | Add-Member -NotePropertyName protocolo -NotePropertyValue 'ftp' -Force }
@@ -69,7 +73,35 @@ function Leer-Secreto($ruta) {
   $sec = Get-Content $ruta | ConvertTo-SecureString
   return [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
 }
-if ($GuardarClave) { Guardar-Secreto $ClaveFile 'Contraseña del FTP'; exit 0 }
+# Lista de FTP: uno por distribuidora ("ftps"), todos descargan a la carpeta común "carpeta_local".
+# Sin "ftps" se usa la configuración de siempre (un solo FTP, contraseña en clave.dat).
+function Id-Seguro([string]$s) { return ($s -replace '[^A-Za-z0-9_-]', '_') }
+function Lista-Ftp($c, [switch]$Todos) {
+  $l = @()
+  if (@($c.ftps).Count) {
+    foreach ($f in @($c.ftps)) {
+      if ($f.activo -eq $false -and -not $Todos) { continue }
+      $o = $c | Select-Object * -ExcludeProperty ftps
+      foreach ($p in $f.PSObject.Properties) { $o | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value -Force }
+      $o | Add-Member -NotePropertyName carpeta_local -NotePropertyValue $c.carpeta_local -Force   # carpeta común para todos
+      if (-not $o.carpeta_remota) { $o | Add-Member -NotePropertyName carpeta_remota -NotePropertyValue '/' -Force }
+      if (-not $o.protocolo) { $o | Add-Member -NotePropertyName protocolo -NotePropertyValue 'ftp' -Force }
+      $id = $(if ($f.id) { [string]$f.id } else { 'ftp' + $l.Count })
+      $cl = $(if ($f.archivo_clave) { Join-Path $Dir ([IO.Path]::GetFileName([string]$f.archivo_clave)) } else { Join-Path $Dir ('clave_' + (Id-Seguro $id) + '.dat') })
+      $l += [pscustomobject]@{ id = $id; nombre = $(if ($f.nombre) { [string]$f.nombre } else { $id }); cfg = $o; clave = $cl }
+    }
+  } elseif ($c.servidor) {
+    $l += [pscustomobject]@{ id = 'principal'; nombre = 'FTP'; cfg = $c; clave = (Join-Path $Dir 'clave.dat') }
+  }
+  return ,$l
+}
+if ($GuardarClave) {
+  $lf = Lista-Ftp (Leer-Config) -Todos
+  if ($Ftp) { $lf = @($lf | Where-Object { $_.id -eq $Ftp }) }
+  if ($lf.Count -gt 1) { Write-Host 'Hay varios FTP. Indica cuál con -Ftp <id>:'; $lf | ForEach-Object { Write-Host ("  {0,-24} {1}  ({2})" -f $_.id, $_.nombre, $_.cfg.servidor) }; exit 1 }
+  if (-not $lf.Count) { Write-Host 'No encuentro ese FTP en ftp_config.json.'; exit 1 }
+  Guardar-Secreto $lf[0].clave "Contraseña del FTP $($lf[0].nombre) ($($lf[0].cfg.servidor))"; exit 0
+}
 if ($GuardarClaveCorreo) { Guardar-Secreto $ClaveCorreo 'Contraseña del correo (SMTP)'; exit 0 }
 if ($GuardarClaveIA) { Guardar-Secreto $ClaveIA 'Clave de la API de Claude (sk-ant-...)'; exit 0 }
 
@@ -228,11 +260,15 @@ $indice = Join-Path $est 'descargados.txt'
 $lock = Join-Path $est 'en_curso.lock'
 $curl = (Get-Command curl.exe -ErrorAction SilentlyContinue).Source
 function Log([string]$m) { $l = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $m; Add-Content -Path $log -Value $l -Encoding UTF8; Write-Host $l }
+$FTPS = Lista-Ftp $c
+if ($Ftp) { $FTPS = @($FTPS | Where-Object { $_.id -eq $Ftp }) }
+if (-not $FTPS.Count) { Log $(if ($Ftp) { "FALLO: no hay ningún FTP activo con id «$Ftp» en ftp_config.json." } else { 'FALLO: no hay ningún FTP activo en ftp_config.json.' }); exit 1 }
 
 # ---------------- Diagnóstico de la configuración del FTP ----------------
 # Revisa ftp_config.json, la contraseña, DNS, puerto, saludo del servidor, inicio de sesión y listado,
 # prueba los modos de conexión y lo compara con FileZilla. Nunca muestra contraseñas.
 if ($Diagnostico) {
+  $c = $FTPS[0].cfg; $ClaveFile = $FTPS[0].clave
   $D = New-Object System.Collections.ArrayList
   function Paso([string]$nombre, [string]$estado, [string]$detalle, [string]$consejo) {
     [void]$D.Add([ordered]@{ paso = $nombre; estado = $estado; detalle = $detalle; consejo = $consejo })
@@ -240,6 +276,7 @@ if ($Diagnostico) {
     $extra = ''; if ($consejo) { $extra = ' -> ' + $consejo }
     Log "DIAG $marca $nombre · $detalle$extra"
   }
+  if (@($FTPS).Count -gt 1 -or $FTPS[0].id -ne 'principal') { Log "Diagnóstico del FTP de $($FTPS[0].nombre)" }
   Log "Diagnóstico del FTP · agente v$VersionAgente · equipo $env:COMPUTERNAME · usuario $env:USERNAME · $Config"
 
   # 1. Archivo de configuración
@@ -268,7 +305,7 @@ if ($Diagnostico) {
 
   # 2. Contraseña
   $pass = ''
-  if (-not (Test-Path $ClaveFile)) { Paso 'Contraseña' 'fallo' "no existe $ClaveFile" 'Ejecuta una vez: descarga_ftp.ps1 -GuardarClave (con el mismo usuario de Windows que usa el servicio).' }
+  if (-not (Test-Path $ClaveFile)) { Paso 'Contraseña' 'fallo' "no existe $ClaveFile" "Guárdala en la aplicación (pestaña FTP) o ejecuta una vez: descarga_ftp.ps1 -GuardarClave$(if ($FTPS[0].id -ne 'principal') { ' -Ftp ' + $FTPS[0].id }) (con el mismo usuario de Windows que usa el servicio)."  }
   else {
     $okClave = $true
     try { $pass = Leer-Secreto $ClaveFile } catch { $okClave = $false }
@@ -417,7 +454,7 @@ if ($Diagnostico) {
 
   $malos = @($D | Where-Object { $_.estado -eq 'fallo' }).Count
   $out = Join-Path $est 'diagnostico.json'
-  [ordered]@{ version_agente = $VersionAgente; fecha = (Get-Date).ToString('s'); equipo = $env:COMPUTERNAME; usuario_windows = $env:USERNAME; config = $Config; servidor = $srvT; problemas = $malos; pasos = @($D) } | ConvertTo-Json -Depth 5 | Set-Content -Path $out -Encoding UTF8
+  [ordered]@{ version_agente = $VersionAgente; fecha = (Get-Date).ToString('s'); equipo = $env:COMPUTERNAME; usuario_windows = $env:USERNAME; config = $Config; ftp = $FTPS[0].id; ftp_nombre = $FTPS[0].nombre; servidor = $srvT; problemas = $malos; pasos = @($D) } | ConvertTo-Json -Depth 5 | Set-Content -Path $out -Encoding UTF8
   if ($malos) { Log "RESULTADO del diagnóstico: $malos $(if ($malos -eq 1) { 'problema' } else { 'problemas' }) (detalle en $out)"; exit 1 }
   Log "RESULTADO del diagnóstico: todo correcto (detalle en $out)"; exit 0
 }
@@ -429,34 +466,18 @@ if (Test-Path $lock) {
 New-Item -ItemType File -Force -Path $lock | Out-Null
 
 $cfgCurl = Join-Path $env:TEMP ('fasesbt_' + [guid]::NewGuid().ToString('N') + '.cfg')
-$resumen = [ordered]@{ version_agente = $VersionAgente; ultima_ejecucion = (Get-Date).ToString('s'); resultado = 'ok'; servidor = $c.servidor; carpeta_remota = $c.carpeta_remota; archivos_en_servidor = 0; nuevos = 0; errores = @(); concentradores = [ordered]@{} }
+$resumen = [ordered]@{ version_agente = $VersionAgente; ultima_ejecucion = (Get-Date).ToString('s'); resultado = 'ok'; servidor = ((@($FTPS) | ForEach-Object { $_.cfg.servidor }) -join ', '); carpeta_remota = $c.carpeta_remota; archivos_en_servidor = 0; nuevos = 0; errores = @(); ftps = @(); concentradores = [ordered]@{} }
+# Qué FTP trae cada concentrador (se recuerda entre ejecuciones)
+$cncFtpFile = Join-Path $est 'concentrador_ftp.json'; $cncFtp = @{}
+if (Test-Path $cncFtpFile) { try { (Get-Content $cncFtpFile -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cncFtp[$_.Name] = [string]$_.Value } } catch { } }
+$reCnc = '^([A-Za-z]{2,4}\d{6,})(?=[_\-. ]|$)'
 try {
   if (-not $curl) { throw 'No encuentro curl.exe (viene con Windows 10 1803 o posterior).' }
-  if ($c.protocolo -eq 'sftp' -and -not ((& $curl -V) -match 'sftp')) { throw 'El curl de este PC no admite SFTP. Usa FTP/FTPS o instala un curl con SFTP.' }
-
-  # Usuario y contraseña van en un archivo temporal de configuración de curl, no en la línea de comandos
-  $pass = Leer-Secreto $ClaveFile
-  $cc = Lineas-Curl $c $pass ''
-  $lineas = $cc.lineas; $modo = $cc.modo
-  Set-Content -Path $cfgCurl -Value $lineas -Encoding ASCII
-  $verCurl = ''; try { $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $verCurl = ((& $curl -V 2>$null | Select-Object -First 1) -split ' ')[1]; $ErrorActionPreference = $prev } catch { }
-  Log "Agente v$VersionAgente · curl $verCurl · $($c.protocolo) $($c.servidor) · modo $modo"
-
-  $base = Url-Base $c
-
   function Ejecutar-Curl([string[]]$argumentos) {
     $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { $o = @(& $curl @argumentos 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
     return @{ salida = $o; codigo = $code }
   }
-  # Listado con reintentos: algunos servidores cortan unos minutos si reciben muchas conexiones seguidas
-  $esperas = @(0, 15, 45); $r = $null
-  foreach ($w in $esperas) {
-    if ($w) { Log "Reintento del listado dentro de $w s (curl $($r.codigo): $(($r.salida | Select-Object -Last 1)))"; Start-Sleep -Seconds $w }
-    $r = Ejecutar-Curl @('-K', $cfgCurl, '--list-only', $base)
-    if ($r.codigo -eq 0) { break }
-  }
-  if ($r.codigo -ne 0) { throw "No se pudo conectar con el FTP $($c.servidor):$(Puerto-De $c) ($($c.protocolo), modo $modo) tras 3 intentos (curl $($r.codigo)): $(($r.salida | Select-Object -Last 1)). Pulsa «Revisar configuración del FTP» en la aplicación (o ejecuta descarga_ftp.ps1 -Diagnostico) para ver qué falla." }
   # Carpetas del servidor (p. ej. OK y KO): el listado por nombres (NLST) no las distingue de los archivos.
   # Se pide además el listado largo (LIST) y se reconocen las líneas de carpeta en formato Unix ("drwx...") y Windows ("<DIR>").
   function Carpetas-De([string]$url) {
@@ -471,47 +492,6 @@ try {
     return ,@($d | Where-Object { $_ -ne '.' -and $_ -ne '..' })
   }
   function Nombres-De($salida) { return @($salida | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -and $_ -ne '.' -and $_ -ne '..' -and $_ -notmatch '^curl:' } | ForEach-Object { ($_ -split '/')[-1] }) }
-  $carpetas = Carpetas-De $base
-  $entradas = @(Nombres-De $r.salida | Where-Object { $carpetas -notcontains $_ } | ForEach-Object { [pscustomobject]@{ nombre = $_; url = ($base + [Uri]::EscapeDataString($_)); origen = '' } })
-  $subs = @(); if ($c.subcarpetas_remotas) { $subs = @($c.subcarpetas_remotas | ForEach-Object { ([string]$_).Trim('/') } | Where-Object { $_ }) }
-  foreach ($sub in $subs) {
-    $b2 = $base + (($sub.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/') + '/'
-    $r2 = Ejecutar-Curl @('-K', $cfgCurl, '--list-only', $b2)
-    if ($r2.codigo -ne 0) { Log "AVISO: no se puede listar la subcarpeta «$sub» del FTP (curl $($r2.codigo)): $(($r2.salida | Select-Object -Last 1))"; continue }
-    $c2 = Carpetas-De $b2
-    $ya = @{}; foreach ($e in $entradas) { $ya[$e.nombre] = 1 }
-    $n2 = 0
-    foreach ($n in (Nombres-De $r2.salida)) { if ($c2 -contains $n -or $ya.ContainsKey($n)) { continue }; $entradas += [pscustomobject]@{ nombre = $n; url = ($b2 + [Uri]::EscapeDataString($n)); origen = $sub }; $n2++ }
-    Log "Subcarpeta «$sub» del FTP: $n2 archivos"
-  }
-  $noSub = @($carpetas | Where-Object { $subs -notcontains $_ })
-  if ($noSub.Count) { Log ("Carpetas del FTP que no se descargan: " + ($noSub -join ', ') + '. Para incluir una, añade en ftp_config.json  "subcarpetas_remotas": ["' + $noSub[0] + '"]') }
-  $resumen.carpetas_remotas = @($carpetas)
-  $nombres = @($entradas | ForEach-Object { $_.nombre })
-  $resumen.archivos_en_servidor = $nombres.Count
-  $reCnc = '^([A-Za-z]{2,4}\d{6,})(?=[_\-. ]|$)'
-  $filtro = @(); if ($c.concentradores) { $filtro = @($c.concentradores | ForEach-Object { $_.ToUpper() }) }
-
-  if ($Probar) {
-    $nombres | Group-Object { if ($_ -match $reCnc) { $Matches[1].ToUpper() } else { '(sin concentrador)' } } |
-      Sort-Object Name | ForEach-Object { '{0,-20} {1,6} archivos' -f $_.Name, $_.Count }
-    exit 0
-  }
-
-  $hechos = New-Object 'System.Collections.Generic.HashSet[string]'
-  if (Test-Path $indice) { Get-Content $indice -Encoding UTF8 | ForEach-Object { [void]$hechos.Add($_) } }
-
-  $pendientes = @()
-  foreach ($en in $entradas) {
-    $n = $en.nombre
-    $cnc = '_comunes'
-    if ($n -match $reCnc) { $cnc = $Matches[1].ToUpper() }
-    if ($filtro.Count -and $cnc -ne '_comunes' -and $filtro -notcontains $cnc) { continue }
-    if ($hechos.Contains($n)) { continue }
-    $pendientes += [pscustomobject]@{ nombre = $n; cnc = $cnc; url = $en.url }
-  }
-  Log "Agente v$VersionAgente · servidor: $($nombres.Count) archivos; nuevos por descargar: $($pendientes.Count)"
-
   # Extensión según el contenido
   function Poner-Extension($ruta, $cnc) {
     $fs = [IO.File]::OpenRead($ruta); $buf = New-Object byte[] 512; $n = $fs.Read($buf, 0, 512); $fs.Close()
@@ -549,46 +529,124 @@ try {
     $dest = $ruta + $ext; Move-Item $ruta $dest -Force; return $dest
   }
 
+  $hechos = New-Object 'System.Collections.Generic.HashSet[string]'
+  if (Test-Path $indice) { Get-Content $indice -Encoding UTF8 | ForEach-Object { [void]$hechos.Add($_) } }
   $nuevosPorCnc = @{}
-  $tam = 20; if ($c.lote) { $tam = [Math]::Max(1, [int]$c.lote) }
-  $pausa = 2; if ($null -ne $c.pausa_segundos) { $pausa = [Math]::Max(0, [int]$c.pausa_segundos) }
-  for ($i = 0; $i -lt $pendientes.Count; $i += $tam) {
-    if ($i -and $pausa) { Start-Sleep -Seconds $pausa }
-    $lote = $pendientes[$i..([Math]::Min($i + $tam - 1, $pendientes.Count - 1))]
-    $args2 = @('-K', $cfgCurl, '--create-dirs')
-    foreach ($p in $lote) {
-      $args2 += @('-o', (Join-Path (Join-Path $root $p.cnc) $p.nombre), $p.url)
+  $fallos = 0
+  $verCurl = ''; try { $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $verCurl = ((& $curl -V 2>$null | Select-Object -First 1) -split ' ')[1]; $ErrorActionPreference = $prev } catch { }
+
+  # ---- Un FTP detrás de otro (uno por distribuidora); todos a la carpeta común ----
+  foreach ($F in @($FTPS)) {
+    $c = $F.cfg; $ClaveFile = $F.clave
+    $estF = [ordered]@{ id = $F.id; nombre = $F.nombre; servidor = $c.servidor; resultado = 'ok'; archivos_en_servidor = 0; nuevos = 0; error = '' }
+    try {
+      if ($c.protocolo -eq 'sftp' -and -not ((& $curl -V) -match 'sftp')) { throw 'El curl de este PC no admite SFTP. Usa FTP/FTPS o instala un curl con SFTP.' }
+      if (-not (Test-Path $ClaveFile) -and $c.usuario) { throw "Falta la contraseña de este FTP ($([IO.Path]::GetFileName($ClaveFile))). Guárdala en la aplicación (pestaña FTP) o con: descarga_ftp.ps1 -GuardarClave -Ftp $($F.id)" }
+      # Usuario y contraseña van en un archivo temporal de configuración de curl, no en la línea de comandos
+      $pass = Leer-Secreto $ClaveFile
+      $cc = Lineas-Curl $c $pass ''
+      $lineas = $cc.lineas; $modo = $cc.modo
+      Set-Content -Path $cfgCurl -Value $lineas -Encoding ASCII
+      Log "[$($F.nombre)] Agente v$VersionAgente · curl $verCurl · $($c.protocolo) $($c.servidor) · modo $modo"
+    $base = Url-Base $c
+
+    # Listado con reintentos: algunos servidores cortan unos minutos si reciben muchas conexiones seguidas
+    $esperas = @(0, 15, 45); $r = $null
+    foreach ($w in $esperas) {
+      if ($w) { Log "Reintento del listado dentro de $w s (curl $($r.codigo): $(($r.salida | Select-Object -Last 1)))"; Start-Sleep -Seconds $w }
+      $r = Ejecutar-Curl @('-K', $cfgCurl, '--list-only', $base)
+      if ($r.codigo -eq 0) { break }
     }
-    $rr = Ejecutar-Curl $args2
-    if ($rr.codigo -in 7, 28, 56) { Log "Tanda cortada por el servidor (curl $($rr.codigo)); espero 30 s y la repito."; Start-Sleep -Seconds 30; $rr = Ejecutar-Curl $args2 }
-    $salida = ($rr.salida | Select-Object -Last 2) -join ' '
-    Log ("Descargados {0} de {1}" -f [Math]::Min($i + $tam, $pendientes.Count), $pendientes.Count)
-    foreach ($p in $lote) {
-      $ruta = Join-Path (Join-Path $root $p.cnc) $p.nombre
-      if ((Test-Path $ruta) -and (Get-Item $ruta).Length -gt 0) {
-        try {
-          $final = Poner-Extension $ruta $p.cnc
-          Add-Content -Path $indice -Value $p.nombre -Encoding UTF8
-          $nuevosPorCnc[$p.cnc] = 1 + [int]$nuevosPorCnc[$p.cnc]
-          $resumen.nuevos++
-          Log "OK  $($p.cnc)  $($p.nombre) -> $(Split-Path $final -Leaf)"
-        } catch { $resumen.errores += "$($p.nombre): $($_.Exception.Message)"; Log "ERROR al procesar $($p.nombre): $($_.Exception.Message)" }
-      } else {
-        if (Test-Path $ruta) { Remove-Item $ruta -Force }
-        if ($salida -match '\(78\)' -and $p.nombre -notmatch '\.') {
-          # «no existe»: es una carpeta del FTP o el archivo ya se movió. No es un error; no se vuelve a intentar.
-          Add-Content -Path $indice -Value $p.nombre -Encoding UTF8
-          Log "AVISO: «$($p.nombre)» no es un archivo descargable (carpeta del FTP o ya movido); se omite."
+    if ($r.codigo -ne 0) { throw "No se pudo conectar con el FTP $($c.servidor):$(Puerto-De $c) ($($c.protocolo), modo $modo) tras 3 intentos (curl $($r.codigo)): $(($r.salida | Select-Object -Last 1)). Pulsa «Revisar configuración del FTP» en la aplicación (o ejecuta descarga_ftp.ps1 -Diagnostico) para ver qué falla." }
+    $carpetas = Carpetas-De $base
+    $entradas = @(Nombres-De $r.salida | Where-Object { $carpetas -notcontains $_ } | ForEach-Object { [pscustomobject]@{ nombre = $_; url = ($base + [Uri]::EscapeDataString($_)); origen = '' } })
+    $subs = @(); if ($c.subcarpetas_remotas) { $subs = @($c.subcarpetas_remotas | ForEach-Object { ([string]$_).Trim('/') } | Where-Object { $_ }) }
+    foreach ($sub in $subs) {
+      $b2 = $base + (($sub.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/') + '/'
+      $r2 = Ejecutar-Curl @('-K', $cfgCurl, '--list-only', $b2)
+      if ($r2.codigo -ne 0) { Log "AVISO: no se puede listar la subcarpeta «$sub» del FTP (curl $($r2.codigo)): $(($r2.salida | Select-Object -Last 1))"; continue }
+      $c2 = Carpetas-De $b2
+      $ya = @{}; foreach ($e in $entradas) { $ya[$e.nombre] = 1 }
+      $n2 = 0
+      foreach ($n in (Nombres-De $r2.salida)) { if ($c2 -contains $n -or $ya.ContainsKey($n)) { continue }; $entradas += [pscustomobject]@{ nombre = $n; url = ($b2 + [Uri]::EscapeDataString($n)); origen = $sub }; $n2++ }
+      Log "Subcarpeta «$sub» del FTP: $n2 archivos"
+    }
+    $noSub = @($carpetas | Where-Object { $subs -notcontains $_ })
+    if ($noSub.Count) { Log ("Carpetas del FTP que no se descargan: " + ($noSub -join ', ') + '. Para incluir una, añade en ftp_config.json  "subcarpetas_remotas": ["' + $noSub[0] + '"]') }
+    $estF.carpetas_remotas = @($carpetas)
+    $nombres = @($entradas | ForEach-Object { $_.nombre })
+    $resumen.archivos_en_servidor += $nombres.Count; $estF.archivos_en_servidor = $nombres.Count
+    $filtro = @(); if ($c.concentradores) { $filtro = @($c.concentradores | ForEach-Object { $_.ToUpper() }) }
+
+    foreach ($n in $nombres) { if ($n -match $reCnc) { $cncFtp[$Matches[1].ToUpper()] = $F.id } }
+    if ($Probar) {
+      Write-Host "== $($F.nombre) · $($c.servidor) =="
+      $nombres | Group-Object { if ($_ -match $reCnc) { $Matches[1].ToUpper() } else { '(sin concentrador)' } } |
+        Sort-Object Name | ForEach-Object { '{0,-20} {1,6} archivos' -f $_.Name, $_.Count }
+      continue
+    }
+
+
+      $pendientes = @()
+      foreach ($en in $entradas) {
+        $n = $en.nombre
+        $cnc = '_comunes'
+        if ($n -match $reCnc) { $cnc = $Matches[1].ToUpper() }
+        if ($filtro.Count -and $cnc -ne '_comunes' -and $filtro -notcontains $cnc) { continue }
+        if ($hechos.Contains($n)) { continue }
+        $pendientes += [pscustomobject]@{ nombre = $n; cnc = $cnc; url = $en.url }
+      }
+      Log "[$($F.nombre)] servidor: $($nombres.Count) archivos; nuevos por descargar: $($pendientes.Count)"
+    $tam = 20; if ($c.lote) { $tam = [Math]::Max(1, [int]$c.lote) }
+    $pausa = 2; if ($null -ne $c.pausa_segundos) { $pausa = [Math]::Max(0, [int]$c.pausa_segundos) }
+    for ($i = 0; $i -lt $pendientes.Count; $i += $tam) {
+      if ($i -and $pausa) { Start-Sleep -Seconds $pausa }
+      $lote = $pendientes[$i..([Math]::Min($i + $tam - 1, $pendientes.Count - 1))]
+      $args2 = @('-K', $cfgCurl, '--create-dirs')
+      foreach ($p in $lote) {
+        $args2 += @('-o', (Join-Path (Join-Path $root $p.cnc) $p.nombre), $p.url)
+      }
+      $rr = Ejecutar-Curl $args2
+      if ($rr.codigo -in 7, 28, 56) { Log "Tanda cortada por el servidor (curl $($rr.codigo)); espero 30 s y la repito."; Start-Sleep -Seconds 30; $rr = Ejecutar-Curl $args2 }
+      $salida = ($rr.salida | Select-Object -Last 2) -join ' '
+      Log ("Descargados {0} de {1}" -f [Math]::Min($i + $tam, $pendientes.Count), $pendientes.Count)
+      foreach ($p in $lote) {
+        $ruta = Join-Path (Join-Path $root $p.cnc) $p.nombre
+        if ((Test-Path $ruta) -and (Get-Item $ruta).Length -gt 0) {
+          try {
+            $final = Poner-Extension $ruta $p.cnc
+            Add-Content -Path $indice -Value $p.nombre -Encoding UTF8
+            $nuevosPorCnc[$p.cnc] = 1 + [int]$nuevosPorCnc[$p.cnc]
+            $resumen.nuevos++; $estF.nuevos++
+            Log "OK  $($p.cnc)  $($p.nombre) -> $(Split-Path $final -Leaf)"
+          } catch { $resumen.errores += "$($p.nombre): $($_.Exception.Message)"; Log "ERROR al procesar $($p.nombre): $($_.Exception.Message)" }
         } else {
-          $resumen.errores += "$($p.nombre): no se descargó"
-          Log "ERROR al descargar $($p.nombre) $salida"
+          if (Test-Path $ruta) { Remove-Item $ruta -Force }
+          if ($salida -match '\(78\)' -and $p.nombre -notmatch '\.') {
+            # «no existe»: es una carpeta del FTP o el archivo ya se movió. No es un error; no se vuelve a intentar.
+            Add-Content -Path $indice -Value $p.nombre -Encoding UTF8
+            Log "AVISO: «$($p.nombre)» no es un archivo descargable (carpeta del FTP o ya movido); se omite."
+          } else {
+            $resumen.errores += "[$($F.nombre)] $($p.nombre): no se descargó"
+            Log "ERROR al descargar $($p.nombre) $salida"
+          }
         }
       }
     }
+
+      Log "[$($F.nombre)] fin: $($estF.nuevos) nuevos"
+    } catch {
+      $fallos++; $estF.resultado = 'fallo'; $estF.error = $_.Exception.Message
+      $resumen.errores += "[$($F.nombre)] $($_.Exception.Message)"
+      Log "FALLO [$($F.nombre)]: $($_.Exception.Message)"
+    } finally { if (Test-Path $cfgCurl) { Remove-Item $cfgCurl -Force } }
+    $resumen.ftps += $estF
   }
+  if ($Probar) { exit 0 }
+  try { $cncFtp | ConvertTo-Json | Set-Content $cncFtpFile -Encoding UTF8 } catch { }
 
   # Resumen por concentrador para el agente y para la aplicación
-  foreach ($d in Get-ChildItem $root -Directory | Where-Object { $_.Name -ne '_estado' }) {
+  foreach ($d in Get-ChildItem $root -Directory | Where-Object { $_.Name -ne '_estado' -and $_.Name -ne '_comunes' }) {
     $fs = @(Get-ChildItem $d.FullName -File -Recurse)
     $dias = @($fs | ForEach-Object { if ($_.Name -match '(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])') { $Matches[0] } } | Sort-Object)
     $s14 = @($fs | Where-Object { $_.Name -match '(^|[_\-.])S14([_\-.]|$)' } | ForEach-Object { if ($_.Name -match '(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])') { $Matches[0] } } | Sort-Object)
@@ -599,11 +657,13 @@ try {
       ultimo_dia = $(if ($dias.Count) { $dias[-1] } else { '' })
       ultimo_s14 = $(if ($s14.Count) { $s14[-1] } else { '' })
       sin_extension = @($fs | Where-Object { $_.Extension -eq '.dat' }).Count
+      ftp = [string]$cncFtp[$d.Name]
       ultima_descarga = $(if ($fs.Count) { ($fs | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime.ToString('s') } else { '' })
     }
   }
-  if ($resumen.errores.Count) { $resumen.resultado = 'con errores' }
-  Log "Fin: $($resumen.nuevos) nuevos, $($resumen.errores.Count) errores"
+  if ($fallos -and $fallos -eq @($FTPS).Count) { $resumen.resultado = 'fallo' }
+  elseif ($resumen.errores.Count) { $resumen.resultado = 'con errores' }
+  Log "Fin: $($resumen.nuevos) nuevos, $($resumen.errores.Count) errores$(if (@($FTPS).Count -gt 1) { " ($(@($FTPS).Count) FTP, $fallos con fallo)" })"
 }
 catch {
   $resumen.resultado = 'fallo'

@@ -1,6 +1,6 @@
 # Fases y salidas BT
 
-**Versión actual: v1.19.3** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.4.1 · servicio local v1.1.1
+**Versión actual: v1.20.0** · historial en [CHANGELOG.md](CHANGELOG.md) · agente de descarga v1.5.0 · servicio local v1.2.0
 
 Aplicación web para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, ver el estado de carga de cada fase, proponer cambios para equilibrarlas y asignar los contadores a las salidas de baja tensión.
 
@@ -47,7 +47,7 @@ Usa contraseñas largas (mínimo 10 caracteres; mejor las del botón *Generar*):
 
 ## Uso diario
 
-**Con el agente integrado (recomendado):** en el PC del agente, abre `agente/iniciar_servicio_local.bat` y vincula la aplicación con la clave que muestra (3. Cargar datos → *Agente de descarga de este PC*). Desde ahí: *Actualizar descargas ahora*, *Abrir carpeta de descargas* y cargar cualquier centro sin elegir carpetas. Detalles en `agente/LEEME.txt`.
+**Con el agente integrado (recomendado):** en el PC del agente, ejecuta una vez `agente/instalar_acceso.bat` y abre la aplicación con el acceso directo *Fases y salidas BT* del escritorio: arranca el servicio local y se cierra solo al cerrar la aplicación. La primera vez vincula la aplicación con la clave del servicio (3. Cargar datos → *Agente de descarga de este PC*). Los FTP de cada distribuidora y la carpeta de datos común se configuran en la pestaña **FTP**. Desde ahí: *Actualizar descargas ahora*, *Abrir carpeta de descargas* y cargar cualquier centro sin elegir carpetas. Detalles en `agente/LEEME.txt`.
 
 **Sin el agente integrado:**
 

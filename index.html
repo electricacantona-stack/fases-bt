@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.19.3">
+<meta name="version" content="1.20.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -70,6 +70,10 @@ select,input[type=text],input[type=number]{min-height:44px;padding:0 10px;border
 .dlist button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 tr.grp td{background:var(--panel2);font-weight:700;border-top:2px solid var(--ink)}
 .frchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px;margin-top:6px}
+.ftpcard{border:1px solid var(--line);background:var(--panel);padding:14px 16px;margin:12px 0}
+.ftpcard.sel{border-color:var(--ink);border-width:2px}
+.ftpcard h3{margin:0}
+.ftpst{font-size:13px;margin:6px 0 0}
 .frchk label{display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)}
 .ctbar .wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
 .ctbar select{min-width:min(340px,60vw);font-weight:600}
@@ -90,7 +94,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.19.3</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.20.0</span></h1>
   <form id="gh-form" autocomplete="on">
     <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
@@ -110,7 +114,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.19.3</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.20.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -132,7 +136,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
   <label for="f-sel" class="small mute">Punto frontera</label><select id="f-sel" aria-label="Punto frontera"></select>
   <span class="small mute" id="d-info"></span>
 </div></div><div class="wrap">
-  <a href="#guia">1. Qué pedir</a><a href="#centros">2. Centros</a><a href="#datos">3. Cargar datos</a><a href="#fases">4. Fases</a><a href="#energia">5. Energía</a><a href="#equilibrado">6. Equilibrado</a><a href="#salidas">7. Salidas BT</a><a href="#topologia">8. Topología PRIME</a><a href="#usuarios" id="nav-usuarios" hidden>Usuarios</a>
+  <a href="#guia">1. Qué pedir</a><a href="#centros">2. Centros</a><a href="#datos">3. Cargar datos</a><a href="#fases">4. Fases</a><a href="#energia">5. Energía</a><a href="#equilibrado">6. Equilibrado</a><a href="#salidas">7. Salidas BT</a><a href="#topologia">8. Topología PRIME</a><a href="#ftp">FTP</a><a href="#usuarios" id="nav-usuarios" hidden>Usuarios</a>
 </div>
 <div class="ctbar" id="ctbar" hidden><div class="wrap">
   <span class="small mute">Centro</span>
@@ -321,7 +325,7 @@ tr.sel td{background:rgba(200,30,30,.06)}
     <label>Supervisor (contador trifásico de cabecera)<select id="o-sup"></select><span id="sup-why" class="small" style="font-weight:400"></span></label>
     <label>Medida de carga<select id="o-mode"><option value="auto">Automática</option><option value="i">Corriente media (A) · S14</option><option value="ai">Energía (kWh/día) · S02</option><option value="pimp">Potencia media (kW) · S26</option></select></label>
     <label>Días a cargar (según la fecha del nombre)<input type="number" id="o-days" value="14" min="0" max="400"><span class="small" style="font-weight:400">0 = todos. S11 y tablas sin fecha se cargan siempre.</span></label>
-    <label>Agrupar lecturas cada<select id="o-bucket"><option value="15">15 min (S14)</option><option value="30">30 min (S26)</option><option value="60">60 min</option></select></label>
+    <label>Agrupar lecturas cada<select id="o-bucket"><option value="15">15 min (S14)</option><option value="30">30 min (S26)</option><option value="60">60 min (S01 horario)</option></select></label>
   </div>
   <fieldset class="meth"><legend>Métodos de identificación</legend>
     <label><input type="checkbox" id="m-V" checked><span><b>V · Tensión frente al supervisor</b><br><span class="small mute">Necesita tensión de contadores y del supervisor (S14 o S26).</span></span></label>
@@ -439,6 +443,11 @@ tr.sel td{background:rgba(200,30,30,.06)}
   <div id="topo-out"><p class="mute">Carga una carpeta que incluya el informe S11 (topología).</p></div>
 </div></section>
 
+<section class="view band" id="v-ftp"><div class="wrap">
+  <h2 style="margin:0 0 6px">FTP de cada distribuidora</h2>
+  <p class="small mute" style="margin-top:0">Cada distribuidora tiene su FTP de telegestión. El agente de este PC los descarga todos, uno detrás de otro, a la <b>misma carpeta de datos</b> (una subcarpeta por concentrador). Los datos de acceso se guardan con las distribuidoras; las contraseñas solo se guardan en el agente de cada PC, cifradas con su usuario de Windows, y nunca salen de él.</p>
+  <div id="ftp-out"></div>
+</div></section>
 <section class="view band" id="v-usuarios"><div class="wrap">
   <h2>Usuarios</h2>
   <p class="small mute" style="margin-top:0">Los administradores crean centros, cambian supervisores, salidas y correcciones de fase, y gestionan usuarios. Los usuarios de consulta ven todo pero no pueden cambiar nada. Cada uno abre en su ordenador la carpeta con los datos de los contadores: esos datos no se suben al servidor.</p>
@@ -494,7 +503,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.19.3</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.20.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1351,7 +1360,7 @@ if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName,
 </script>
 <script>
 {
-const APP_VERSION = '1.19.3';
+const APP_VERSION = '1.20.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1401,11 +1410,12 @@ function mergeCfg(c) {
 }
 
 // ---- Rutas por hash ----
-const VIEWS = ['guia', 'centros', 'datos', 'fases', 'energia', 'equilibrado', 'salidas', 'topologia', 'usuarios'];
+const VIEWS = ['guia', 'centros', 'datos', 'fases', 'energia', 'equilibrado', 'salidas', 'topologia', 'ftp', 'usuarios'];
 function route() {
   const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'guia';
   VIEWS.forEach(x => $('#v-' + x).classList.toggle('on', x === v));
   document.querySelectorAll('.tabs a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v === 'ftp' && typeof renderFtp === 'function') renderFtp(true);
   const bar = document.getElementById('ctbar');
   if (bar) { bar.hidden = !CT_VIEWS.includes(v); if (!bar.hidden && typeof renderCtBar === 'function') renderCtBar(); }
 }
@@ -1618,6 +1628,12 @@ function afterLoad(cfgFile, cncHint) {
   guardarMemoria();
 }
 function rebuild() {
+  // Lecturas instantáneas S01 de una tarea horaria: el concentrador lee los contadores en unos minutos,
+  // así que se agrupan por hora (salvo que el usuario haya elegido otra cosa)
+  if (!cfg.bucketManual) {
+    const n01 = parsed.filter(p => p.report === 'S01').length, n14 = parsed.filter(p => p.report === 'S14' || p.report === 'S26').length;
+    if (n01 > n14 && n01 >= 3) $('#o-bucket').value = '60';
+  }
   cfg.bucket = +$('#o-bucket').value || 15;
   ds = buildDataset(parsed, cfg.bucket);
   const cands = supervisorCandidates(ds, cfg.cnc, topo);
@@ -2035,15 +2051,15 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 const AG = Object.assign({ url: 'http://localhost:8770', clave: '', ok: false, info: null, err: '' }, (() => { try { return JSON.parse(localStorage.getItem('fasesBT.agente')) || {}; } catch (e) { return {}; } })());
 AG.ok = false; AG.info = null;
 const agSave = () => { try { localStorage.setItem('fasesBT.agente', JSON.stringify({ url: AG.url, clave: AG.clave })); } catch (e) {} };
-async function ag(path, method, ms) {
+async function ag(path, method, ms, body) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 8000);
   try {
-    const r = await fetch(AG.url + path, { method: method || 'GET', headers: { 'X-Clave-Agente': AG.clave }, signal: ctl.signal, cache: 'no-store' });
+    const r = await fetch(AG.url + path, { method: method || 'GET', headers: Object.assign({ 'X-Clave-Agente': AG.clave }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined, signal: ctl.signal, cache: 'no-store' });
     if (r.status === 401) throw new Error('La clave de vinculación no es correcta. Cópiala otra vez de la ventana del servicio.');
     if (r.status === 403) throw new Error('El servicio no admite peticiones desde esta dirección de la aplicación.');
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Error ' + r.status); }
     return r;
-  } catch (e) { if (e.name === 'AbortError') throw new Error('El servicio no responde.'); if (e instanceof TypeError) throw new Error('No hay conexión con el servicio local. ¿Está abierto iniciar_servicio_local.bat en este PC?'); throw e; }
+  } catch (e) { if (e.name === 'AbortError') throw new Error('El servicio no responde.'); if (e instanceof TypeError) throw new Error('No hay conexión con el servicio local de este PC. Ábrelo con el acceso directo «Fases y salidas BT» (o abrir_fases_bt.bat), o pulsa «Arrancar el servicio».'); throw e; }
   finally { clearTimeout(t); }
 }
 async function agCheck(quiet) {
@@ -2356,6 +2372,154 @@ async function iniciarPaquetes() {
   let ult = ''; try { ult = localStorage.getItem('fasesBT.ultimo') || ''; } catch (e) {}
   if (!cfg.cnc && ult && (PAQ.local.has(ult) || PAQ.gh.has(ult))) await abrirPaquete(ult);
 }
+// ---- FTP de cada distribuidora (v1.20.0) ----
+// Los datos de acceso (sin contraseña) se guardan en la distribuidora (red.distribuidoras[].ftp) y se aplican al agente
+// de este PC (ftp_config.json, lista "ftps"). La contraseña se manda solo al agente local, que la cifra con DPAPI.
+const FTPX = { cfg: null, err: '', cargando: false };
+const FTP_CAMPOS = ['protocolo', 'servidor', 'puerto', 'usuario', 'carpeta_remota', 'ftp_activo', 'ftp_epsv', 'aceptar_certificado', 'subcarpetas_remotas', 'activo', 'archivo_clave'];
+const ftpDe = d => d && d.ftp && d.ftp.servidor ? d.ftp : null;
+async function ftpLeerAgente() {
+  if (!AG.ok) { FTPX.cfg = null; return null; }
+  try { FTPX.cfg = await (await ag('/api/config')).json(); FTPX.cfg.ftps = lista(FTPX.cfg.ftps); FTPX.err = ''; }
+  catch (e) { FTPX.cfg = null; FTPX.err = /No encontrado|404/.test(e.message) ? 'El servicio local de este PC es antiguo: copia el agente v1.5.0 (servicio v1.2.0) en su carpeta y vuelve a abrirlo.' : e.message; }
+  return FTPX.cfg;
+}
+function ftpParaAgente() {
+  return red.distribuidoras.filter(ftpDe).map(d => Object.assign({ id: d.id, nombre: d.nombre }, ...FTP_CAMPOS.filter(k => d.ftp[k] !== undefined && d.ftp[k] !== '').map(k => ({ [k]: d.ftp[k] }))));
+}
+// ¿La configuración del agente coincide con la de las distribuidoras?
+function ftpDifiere() {
+  if (!FTPX.cfg) return false;
+  const a = ftpParaAgente(), b = FTPX.cfg.ftps;
+  if (FTPX.cfg.legado) return a.length > 0;
+  if (a.length !== b.length) return true;
+  const k = f => [f.id, f.protocolo || 'ftp', String(f.servidor || '').trim(), String(f.puerto || ''), f.usuario || '', f.carpeta_remota || '/', !!f.ftp_activo, !!f.ftp_epsv, !!f.aceptar_certificado, f.activo !== false, (lista(f.subcarpetas_remotas)).join(',')].join('|');
+  return a.map(k).sort().join('\n') !== b.map(k).sort().join('\n');
+}
+async function ftpAplicar(carpeta) {
+  const body = { ftps: ftpParaAgente() };
+  if (carpeta) body.carpeta_local = carpeta;
+  FTPX.cfg = await (await ag('/api/config', 'POST', 10000, body)).json(); FTPX.cfg.ftps = lista(FTPX.cfg.ftps);
+  await agCheck(true);
+}
+async function renderFtp(leer) {
+  const out = $('#ftp-out'); if (!out) return;
+  if (leer && AG.ok) await ftpLeerAgente();
+  const ds_ = red.distribuidoras.slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
+  let h = '';
+  // Servicio local de este PC
+  if (!AG.clave) h += `<div class="note small"><b>Este PC no está vinculado con su agente.</b> Ve a «3. Cargar datos» → «Agente de descarga de este PC» y pega la clave de vinculación. Sin el agente puedes guardar los datos de los FTP, pero no descargar ni guardar contraseñas.<div class="acts" style="margin-top:8px"><button type="button" data-ftpgo="datos">Ir a vincular el agente</button></div></div>`;
+  else if (!AG.ok) h += `<div class="note small"><b>El servicio local de este PC no está en marcha.</b> ${esc(AG.err || '')}<div class="acts" style="margin-top:8px"><button type="button" class="pri" data-ftparr="1">Arrancar el servicio</button><button type="button" data-ftpret="1">Reintentar</button></div><p class="small mute" style="margin:6px 0 0">«Arrancar el servicio» funciona si has ejecutado una vez <code>instalar_acceso.bat</code> en la carpeta del agente (el navegador pregunta la primera vez: marca «Permitir siempre»).</p></div>`;
+  else {
+    const i = AG.info || {};
+    h += `<p class="small">Agente de este PC: <b class="ok">conectado</b> · ${esc(i.equipo || '')} · servicio v${esc(i.version_servicio || '')} · agente v${esc(i.version_agente || '')}${i.con_la_app ? ' · <span class="mute">arrancado con la aplicación: se cierra solo al cerrarla</span>' : ''}${i.acceso_instalado === false ? ' · <span class="warn-t">sin acceso directo: ejecuta instalar_acceso.bat una vez</span>' : ''}</p>`;
+    if (FTPX.err) h += `<div class="note small">${esc(FTPX.err)}</div>`;
+  }
+  // Carpeta común
+  if (FTPX.cfg) {
+    h += `<div class="box"><h3 style="margin:0 0 6px">Carpeta de datos común</h3><p class="small mute" style="margin:0 0 8px">Todos los FTP descargan aquí, cada concentrador en su subcarpeta. Archivo de configuración: <code>${esc(FTPX.cfg.config || '')}</code></p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="ftpc-dir" value="${esc(FTPX.cfg.carpeta_local || '')}" style="flex:1;min-width:260px"><button type="button" id="ftpc-dirsave">Guardar carpeta</button><button type="button" data-agopen0="1">Abrir carpeta</button></div></div>`;
+    // Migración: el agente tiene el FTP de siempre y ninguna distribuidora tiene FTP
+    if (FTPX.cfg.legado && !red.distribuidoras.some(ftpDe) && FTPX.cfg.ftps[0]) {
+      const L = FTPX.cfg.ftps[0], sug = ds_.find(d => /canto/i.test(d.nombre)) || ds_.find(d => d.id === SEL.dist) || ds_[0];
+      h += `<div class="note small"><b>El agente de este PC ya tiene un FTP configurado:</b> ${esc(L.protocolo || 'ftp')}://${esc(L.servidor)} · usuario ${esc(L.usuario || '')} · carpeta ${esc(L.carpeta_remota || '/')}${L.clave_guardada ? ' · contraseña guardada' : ''}. ¿De qué distribuidora es?
+        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><select id="ftp-migd">${ds_.map(d => `<option value="${esc(d.id)}" ${sug && d.id === sug.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</select><button type="button" class="pri" id="ftp-mig" ${RO ? 'disabled' : ''}>Asignarlo a esa distribuidora</button></div>
+        <p class="small mute" style="margin:6px 0 0">Se conserva la contraseña que ya tenía guardada (clave.dat).</p></div>`;
+    } else if (ftpDifiere()) h += `<div class="note small"><b>La configuración de FTP del agente de este PC no coincide con la de las distribuidoras.</b><div class="acts" style="margin-top:8px"><button type="button" class="pri" id="ftp-apl">Aplicar en este PC</button></div></div>`;
+  }
+  if (!ds_.length) { out.innerHTML = h + '<p class="note">Crea primero las distribuidoras en «2. Centros».</p>'; ftpBind(); return; }
+  const est = (AG.info && AG.info.estado) || {}, estF = id => lista(est.ftps).find(f => f.id === id);
+  for (const d of ds_) {
+    const f = d.ftp || {}, ag_ = FTPX.cfg ? FTPX.cfg.ftps.find(x => x.id === d.id) : null, e = estF(d.id);
+    const nCnc = Object.values(est.concentradores || {}).filter(c => c.ftp === d.id).length;
+    const dis = RO ? 'disabled' : '';
+    const modo = f.ftp_activo ? 'activo' : f.ftp_epsv ? 'epsv' : 'pasv';
+    h += `<div class="ftpcard${d.id === SEL.dist ? ' sel' : ''}" data-ftpd="${esc(d.id)}">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h3>${esc(d.nombre)}</h3>
+        <span class="small">${ftpDe(d) ? (f.activo === false ? '<span class="mute">descarga desactivada</span>' : '<b class="ok">configurado</b>') : '<span class="warn-t">sin FTP</span>'}${ag_ ? ` · contraseña en este PC: ${ag_.clave_guardada ? '<b class="ok">guardada</b>' : '<span class="warn-t">falta</span>'}` : ''}</span></div>
+      ${e ? `<p class="ftpst">Última descarga: ${e.resultado === 'fallo' ? `<span class="warn-t">falló · ${esc(e.error || '')}</span>` : `${e.nuevos || 0} nuevos · ${e.archivos_en_servidor || 0} archivos en el servidor`} · ${esc(fmtIso(est.ultima_ejecucion || ''))}${nCnc ? ` · ${nCnc} concentradores` : ''}</p>` : ''}
+      <div class="ctform" style="margin-top:10px">
+        <label>Protocolo<select data-f="protocolo" ${dis}>${[['ftp', 'FTP'], ['ftps-explicito', 'FTPS explícito (TLS)'], ['ftps-implicito', 'FTPS implícito'], ['sftp', 'SFTP']].map(([v, t]) => `<option value="${v}" ${(f.protocolo || 'ftp') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label>Servidor *<input type="text" data-f="servidor" value="${esc(f.servidor || '')}" placeholder="nombre o IP, sin ftp://" ${dis}></label>
+        <label>Puerto<input type="text" data-f="puerto" value="${esc(f.puerto || '')}" placeholder="vacío = el normal" ${dis}></label>
+        <label>Usuario<input type="text" data-f="usuario" value="${esc(f.usuario || '')}" autocomplete="off" ${dis}></label>
+        <label>Carpeta remota<input type="text" data-f="carpeta_remota" value="${esc(f.carpeta_remota || '/')}" ${dis}></label>
+        <label>Modo<select data-f="modo" ${dis}><option value="pasv" ${modo === 'pasv' ? 'selected' : ''}>Pasivo (como FileZilla)</option><option value="epsv" ${modo === 'epsv' ? 'selected' : ''}>Pasivo EPSV</option><option value="activo" ${modo === 'activo' ? 'selected' : ''}>Activo</option></select></label>
+        <label>Subcarpetas a descargar también<input type="text" data-f="subcarpetas_remotas" value="${esc(lista(f.subcarpetas_remotas).join(', '))}" placeholder="p. ej. OK" ${dis}></label>
+        <label class="row" style="align-items:center;gap:8px;font-weight:400;color:var(--ink)"><input type="checkbox" data-f="aceptar_certificado" ${f.aceptar_certificado ? 'checked' : ''} ${dis} style="width:20px;height:20px"> Aceptar cualquier certificado</label>
+        <label class="row" style="align-items:center;gap:8px;font-weight:400;color:var(--ink)"><input type="checkbox" data-f="activo" ${f.activo === false ? '' : 'checked'} ${dis} style="width:20px;height:20px"> Descargar este FTP</label>
+      </div>
+      <div class="acts" style="margin-top:10px">${RO ? '' : `<button type="button" class="pri" data-ftpsave="${esc(d.id)}">Guardar${AG.ok ? ' y aplicar en este PC' : ''}</button>`}
+        ${AG.ok && ftpDe(d) ? `<button type="button" data-ftptest="${esc(d.id)}">Probar conexión</button><button type="button" data-ftpdl="${esc(d.id)}">Descargar ahora</button>` : ''}</div>
+      ${AG.ok && ftpDe(d) ? `<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><input type="password" data-ftppass="${esc(d.id)}" placeholder="Contraseña del FTP de ${esc(d.nombre)}" autocomplete="new-password" style="flex:1;min-width:220px"><button type="button" data-ftppsave="${esc(d.id)}">Guardar contraseña en este PC</button></div>
+        <p class="small mute" style="margin:4px 0 0">Se envía solo al agente de este PC (localhost), que la guarda cifrada. No se sube a GitHub ni a ningún servidor.</p>` : ''}
+      <p class="small warn-t" data-ftperr="${esc(d.id)}" style="margin:6px 0 0"></p>
+    </div>`;
+  }
+  if (AG.ok && red.distribuidoras.filter(ftpDe).length > 1) h += `<div class="acts"><button type="button" class="pri" data-ftpdl="">Descargar ahora todos los FTP</button></div>`;
+  out.innerHTML = h; ftpBind();
+}
+function ftpLeerForm(id) {
+  const card = $(`.ftpcard[data-ftpd="${CSS.escape(id)}"]`), v = k => card.querySelector(`[data-f="${k}"]`);
+  const modo = v('modo').value;
+  return { protocolo: v('protocolo').value, servidor: v('servidor').value.trim().replace(/^[a-z]+:\/\//i, '').replace(/\/.*$/, ''), puerto: v('puerto').value.trim(), usuario: v('usuario').value.trim(),
+    carpeta_remota: v('carpeta_remota').value.trim() || '/', ftp_activo: modo === 'activo', ftp_epsv: modo === 'epsv', aceptar_certificado: v('aceptar_certificado').checked, activo: v('activo').checked,
+    subcarpetas_remotas: v('subcarpetas_remotas').value.split(/[,;]/).map(x => x.trim().replace(/^\/|\/$/g, '')).filter(Boolean) };
+}
+function ftpBind() {
+  const out = $('#ftp-out'); if (!out || out._b) return; out._b = true;
+  out.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const err = id => $(`[data-ftperr="${CSS.escape(id)}"]`);
+    try {
+      if (b.dataset.ftpgo) location.hash = b.dataset.ftpgo;
+      else if (b.dataset.ftparr) arrancarServicio(true);
+      else if (b.dataset.ftpret) { await agCheck(true); renderFtp(true); }
+      else if (b.dataset.agopen0) ag('/api/abrir', 'POST').catch(x => flash(x.message, true));
+      else if (b.id === 'ftpc-dirsave') { const v = $('#ftpc-dir').value.trim(); if (!v) return; await ftpAplicar(v); flash('Carpeta de datos guardada en el agente de este PC.'); renderFtp(true); }
+      else if (b.id === 'ftp-apl') { await ftpAplicar(); flash('Configuración de FTP aplicada en este PC.'); renderFtp(true); }
+      else if (b.id === 'ftp-mig') {
+        if (RO) return;
+        const d = distDe($('#ftp-migd').value), L = FTPX.cfg.ftps[0];
+        d.ftp = Object.assign({}, ...FTP_CAMPOS.filter(k => L[k] !== undefined && L[k] !== null && L[k] !== '').map(k => ({ [k]: L[k] })), { archivo_clave: L.archivo_clave || 'clave.dat' });
+        saveCentros(); await ftpAplicar(); flash(`FTP asignado a ${d.nombre}.`); renderFtp(true);
+      }
+      else if (b.dataset.ftpsave) {
+        if (RO) return;
+        const id = b.dataset.ftpsave, d = distDe(id), x = ftpLeerForm(id);
+        if (!x.servidor) { err(id).textContent = 'Falta el servidor.'; return; }
+        if (/\s/.test(x.servidor)) { err(id).textContent = 'El servidor no puede tener espacios.'; return; }
+        if (x.puerto && !/^\d+$/.test(x.puerto)) { err(id).textContent = 'El puerto debe ser un número.'; return; }
+        d.ftp = Object.assign({}, d.ftp && d.ftp.archivo_clave ? { archivo_clave: d.ftp.archivo_clave } : {}, x);
+        saveCentros();
+        if (AG.ok) await ftpAplicar();
+        flash(`FTP de ${d.nombre} guardado${AG.ok ? ' y aplicado en este PC' : ''}.`); renderFtp(true);
+      }
+      else if (b.dataset.ftppsave) {
+        const id = b.dataset.ftppsave, inp = $(`[data-ftppass="${CSS.escape(id)}"]`), v = inp.value;
+        if (!v) { err(id).textContent = 'Escribe la contraseña.'; return; }
+        if (ftpDifiere()) await ftpAplicar();
+        await ag('/api/clave', 'POST', 10000, { ftp: id, clave: v }); inp.value = '';
+        flash('Contraseña guardada (cifrada) en el agente de este PC.'); renderFtp(true);
+      }
+      else if (b.dataset.ftptest !== undefined) { if (ftpDifiere()) await ftpAplicar(); agentDiag(b.dataset.ftptest); }
+      else if (b.dataset.ftpdl !== undefined) { if (ftpDifiere()) await ftpAplicar(); agentUpdate(b.dataset.ftpdl); }
+    } catch (x) { const id = b.dataset.ftpsave || b.dataset.ftppsave || b.dataset.ftptest || b.dataset.ftpdl; if (id && err(id)) err(id).textContent = x.message; else flash(x.message, true); }
+  });
+}
+// Arranque del servicio desde la aplicación: enlace fasesbt:// (registrado por instalar_acceso.bat)
+let arrancando = false;
+async function arrancarServicio(manual) {
+  if (arrancando) return; arrancando = true;
+  try {
+    location.href = 'fasesbt://iniciar';
+    for (let i = 0; i < 12; i++) { await new Promise(r => setTimeout(r, 1500)); if (await agCheck(true)) break; }
+    if (!AG.ok && manual) flash('El servicio no ha arrancado. Ejecuta una vez instalar_acceso.bat en la carpeta del agente, o ábrelo con abrir_fases_bt.bat.', true);
+  } finally { arrancando = false; renderFtp(true); }
+}
+// Latido: mientras la aplicación está abierta el servicio sigue en marcha; al cerrarla, avisa y el servicio se cierra solo
+setInterval(() => { if (AG.ok && AG.clave) ag('/api/latido', 'GET', 4000).catch(() => {}); }, 25000);
+addEventListener('pagehide', () => { try { if (AG.clave && AG.ok) navigator.sendBeacon(AG.url + '/api/adios?clave=' + encodeURIComponent(AG.clave), ''); } catch (e) {} });
 function agUnlink() { AG.clave = ''; AG.ok = false; AG.info = null; agSave(); renderAgent(); renderChecklist(); }
 async function agentList() {
   if (!(await agCheck(true))) { location.hash = 'datos'; return; }
@@ -2390,6 +2554,7 @@ async function loadFromAgent(cnc, carpeta) {
 // Datos de acceso al FTP que usa el agente (ftp_config.json); la contraseña nunca sale del PC
 function ftpResumen(i) {
   const f = i.ftp; if (!f) return '<p class="small mute" style="margin:0 0 8px">Actualiza el servicio local a la v1.1.0 para ver aquí los datos de acceso al FTP.</p>';
+  if (f.varios > 1) return `<p class="small" style="margin:0 0 8px">${f.varios} FTP configurados (uno por distribuidora) · <a href="#ftp">ver y cambiar en la pestaña FTP</a></p>`;
   if (f.error) return `<p class="small warn-t" style="margin:0 0 8px">${esc(f.error)}</p>`;
   const pto = f.puerto || ({ sftp: 22, 'ftps-implicito': 990 }[f.protocolo] || 21);
   const modo = f.protocolo === 'sftp' ? 'SFTP' : f.ftp_activo ? 'activo' : f.ftp_epsv ? 'pasivo EPSV' : 'pasivo PASV';
@@ -2398,11 +2563,13 @@ function ftpResumen(i) {
 }
 const DIAG_STEPS = [['conf', 'Revisar ftp_config.json y la contraseña'], ['red', 'Encontrar el servidor y abrir el puerto'], ['ftp', 'Entrar y listar la carpeta'], ['fz', 'Comparar con FileZilla']];
 const diagStep = p => /FileZilla/.test(p) ? 'fz' : /^(Inicio|Listado)/.test(p) ? 'ftp' : /^(Nombre del servidor|Puerto)$/.test(p) || /DNS/.test(p) ? 'red' : 'conf';
-async function agentDiag() {
+async function agentDiag(ftpId) {
+  if (typeof ftpId !== 'string') ftpId = '';
+  const qf = ftpId ? '?ftp=' + encodeURIComponent(ftpId) : '';
   if (!(await agCheck(true))) { location.hash = 'datos'; return; }
-  job.start('Revisando la configuración del FTP', DIAG_STEPS); job.step('conf', 'run');
+  job.start('Revisando la configuración del FTP' + (ftpId && distDe(ftpId) ? ' de ' + distDe(ftpId).nombre : ''), DIAG_STEPS); job.step('conf', 'run');
   try {
-    const r = await (await ag('/api/diagnostico', 'POST')).json();
+    const r = await (await ag('/api/diagnostico' + qf, 'POST')).json();
     if (r.iniciada === false) throw new Error('Hay una descarga en curso: espera a que termine y vuelve a revisar.');
     let t, vistos = 0;
     for (;;) {
@@ -2428,12 +2595,14 @@ async function agentDiag() {
     await agCheck(true);
   } catch (e) { job.fail(e.message); }
 }
-async function agentUpdate() {
+async function agentUpdate(ftpId) {
+  if (typeof ftpId !== 'string') ftpId = '';
+  const qf = ftpId ? '?ftp=' + encodeURIComponent(ftpId) : '';
   if (!(await agCheck(true))) { location.hash = 'datos'; return; }
-  job.start('Actualizando las descargas del FTP', [['ftp', 'Descargar lo nuevo del FTP'], ['rev', 'Revisar el resultado'], ['carga', 'Cargar los datos nuevos del centro']]);
+  job.start('Actualizando las descargas ' + (ftpId && distDe(ftpId) ? 'del FTP de ' + distDe(ftpId).nombre : 'de los FTP'), [['ftp', 'Descargar lo nuevo del FTP'], ['rev', 'Revisar el resultado'], ['carga', 'Cargar los datos nuevos del centro']]);
   job.step('ftp', 'run');
   try {
-    const r = await (await ag('/api/descargar', 'POST')).json();
+    const r = await (await ag('/api/descargar' + qf, 'POST')).json();
     if (!r.iniciada) job.bar(0, 0, 'Ya había una descarga en curso: espero a que termine.');
     let t, total = 0;
     for (;;) {
@@ -2452,6 +2621,8 @@ async function agentUpdate() {
     job.step('rev', 'run'); await agCheck(true);
     const e = AG.info.estado || {}, mine = cfg.cnc && e.concentradores ? e.concentradores[cfg.cnc] : null;
     job.carry = [`<b>Descarga del FTP: ${okN} archivos nuevos</b>${mine ? ` · de ${esc(cncLabel())}: ${mine.nuevos_ahora || 0}` : ''} · resultado: ${esc(e.resultado || t.estado)}`];
+    for (const f of lista(e.ftps)) job.carry.push(`${f.resultado === 'fallo' ? '<span class="w">' : ''}FTP de ${esc(f.nombre)}: ${f.resultado === 'fallo' ? 'falló · ' + esc(f.error || '') : (f.nuevos || 0) + ' nuevos de ' + (f.archivos_en_servidor || 0) + ' en el servidor'}${f.resultado === 'fallo' ? '</span>' : ''}`);
+    renderFtp();
     if (errL.length) job.carry.push(`<span class="w">${errL.length} ${errL.length === 1 ? 'error' : 'errores'} en la descarga: ${errL.slice(-3).map(l => esc(l.replace(/^\S+ \S+\s+/, ''))).join('; ')}</span>`);
     if (t.estado === 'error') job.carry.push('<span class="w">El agente terminó con error. Pulsa <button type="button" data-act="agent-diag">Revisar configuración del FTP</button> para ver qué dato falla, o revisa <code>_estado\\descargas.log</code> con «Abrir carpeta de descargas».</span>');
     job.step('rev', 'done');
@@ -2996,7 +3167,7 @@ $('#o-cnc').onchange = e => { cfg.cnc = e.target.value; mergeCfg(getCncCfg(cfg.c
 $('#o-sup').onchange = e => { cfg.sup = e.target.value; cfg.supManual = true; cfg.supFromCt = false; showSupWhy(); run(); };
 $('#o-mode').onchange = e => { cfg.mode = e.target.value; if (ds) run(); };
 MK.map(k => '#m-' + k).forEach(s => $(s).onchange = () => { if (ds) run(); });
-$('#o-bucket').onchange = () => { if (parsed.length) { rebuild(); run(); } };
+$('#o-bucket').onchange = () => { cfg.bucketManual = true; if (parsed.length) { rebuild(); run(); } };
 $('#b-run').onclick = () => { run(); location.hash = 'fases'; };
 $('#q').oninput = () => { renderFases(); lockRO(); }; $('#q2').oninput = () => { renderSalidas(); lockRO(); };
 ['#e-scope', '#e-max', '#e-skip'].forEach(s => $(s).onchange = renderEquil);
@@ -3471,7 +3642,7 @@ $('#usr-out').addEventListener('change', async e => {
 asegurarRed();
 renderCentros();
 renderChecklist();
-agCheck(true).then(() => renderChecklist());
+agCheck(true).then(ok => { renderChecklist(); try { if (ok && AG.info && AG.info.acceso_instalado) localStorage.setItem('fasesBT.acceso', '1'); } catch (e) {} if (!ok && AG.clave && localStorage.getItem('fasesBT.acceso') === '1') arrancarServicio(false); });
 srvInit();
 ghInit().then(() => { if (!GH) iniciarPaquetes(); });
 route();

@@ -1,4 +1,4 @@
-﻿AGENTE DE DESCARGA FTP · FASES Y SALIDAS BT · v1.3.0
+﻿AGENTE DE DESCARGA FTP · FASES Y SALIDAS BT · v1.5.0 (servicio local v1.2.0)
 ============================================
 Funciona solo con Windows (PowerShell y curl.exe, que ya vienen instalados). No necesita la app de escritorio de Claude.
 
@@ -11,10 +11,32 @@ Qué hace, cada N horas (Programador de tareas de Windows)
   3. Opcional, una vez al día: revisión con IA (API de Claude). Lee el resumen y el registro, redacta un informe con
      las causas probables y te avisa solo si hay problemas (los lunes, resumen semanal aunque todo esté bien).
 
+VARIAS DISTRIBUIDORAS (v1.5.0)
+  Cada distribuidora tiene su FTP. Se configuran en la aplicación, pestaña «FTP» (datos de acceso, modo,
+  subcarpetas y contraseña). El agente los descarga uno detrás de otro a la MISMA carpeta de datos
+  («carpeta_local»), una subcarpeta por concentrador, y recuerda de qué FTP viene cada concentrador.
+  En ftp_config.json quedan en la lista "ftps" (la aplicación la escribe; no hace falta editarla a mano).
+  Cada FTP guarda su contraseña en clave_<id>.dat (el FTP que ya tenías sigue usando clave.dat).
+  A mano:  descarga_ftp.ps1 -GuardarClave -Ftp <id>   ·   descarga_ftp.ps1 -Ftp <id> -Probar / -Diagnostico
+
+ABRIR LA APLICACIÓN CON EL SERVICIO (recomendado)
+  1. UNA vez: doble clic en instalar_acceso.bat. Crea el acceso directo «Fases y salidas BT» en el escritorio
+     y deja que la aplicación arranque el servicio sola (enlace fasesbt://).
+  2. Abre la aplicación con ese acceso directo (o abrir_fases_bt.bat): arranca el servicio en segundo plano,
+     sin ventana, y abre la aplicación en el navegador.
+     Si abres la aplicación desde un marcador y el servicio no está en marcha, la aplicación lo arranca
+     (la primera vez el navegador pregunta si abrir «Fases y salidas BT»: marca «Permitir siempre»).
+  3. Al cerrar la aplicación el servicio se cierra solo (en 20 s si cierras la pestaña; como mucho en 3 minutos).
+     Nunca se cierra a mitad de una descarga.
+  Para quitarlo:  powershell -ExecutionPolicy Bypass -File .\servicio_local.ps1 -QuitarAcceso
+
 Archivos
   descarga_ftp.ps1   el agente
+  servicio_local.ps1 servicio local para la aplicación
+  abrir_fases_bt.bat abre la aplicación y arranca el servicio
+  instalar_acceso.bat  acceso directo y arranque desde la aplicación (una vez)
   ftp_config.json    tu configuración (sin contraseñas)
-  clave*.dat         contraseñas cifradas con tu usuario de Windows (las crea el script; nadie más puede leerlas)
+  clave*.dat         contraseñas cifradas (una por FTP) con tu usuario de Windows (las crea el script; nadie más puede leerlas)
 
 Carpeta de datos (C:\FasesBT\datos por defecto)
   CIR4621449037\  CIR4621621338\ ...   una subcarpeta por concentrador

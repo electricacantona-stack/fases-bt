@@ -5,6 +5,15 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.20.0 — 2026-12-11
+- Nueva pestaña **FTP**: datos de acceso al FTP de cada distribuidora (protocolo, servidor, puerto, usuario, carpeta, modo, subcarpetas, activar/desactivar), con «Probar conexión» y «Descargar ahora» por FTP y «Descargar ahora todos los FTP».
+- **Carpeta de datos común** para todas las distribuidoras, configurable desde la pestaña.
+- La contraseña de cada FTP se escribe en la aplicación y se envía solo al agente de este PC, que la guarda cifrada; nunca se guarda en el navegador ni en GitHub.
+- Los datos de acceso (sin contraseña) se guardan con la distribuidora y se aplican al agente de cada PC; si no coinciden, botón «Aplicar en este PC». El FTP que ya tenía el agente se asigna a una distribuidora con un clic, conservando su contraseña.
+- **Arranque y cierre del servicio local con la aplicación**: si el servicio no está en marcha, la aplicación lo arranca (enlace `fasesbt://`); mientras está abierta envía un latido y al cerrarla el servicio se cierra solo.
+- Resultado de la descarga por FTP en el panel de proceso.
+- Las lecturas instantáneas **S01** de una tarea horaria se agrupan por hora automáticamente para calcular las fases.
+
 ### v1.19.3 — 2026-12-11
 - Balance de energía con **autoconsumo**: los días en que un contador vierte a la red más de lo que consume (energía neta negativa) se tomaban como «salto de registro» y se descartaban, así que la energía vertida no se restaba y la suma de contadores salía alta (pérdidas cerca de 0 o negativas). Ahora la importada y la exportada se comprueban por separado (cada una solo puede crecer) y la neta negativa se resta. En BORRAXEIROS afectaba a ZIV0036052589 y ZIV0050209130.
 - Detalle por contador con energía importada, exportada y neta, y aviso de autoconsumo; resumen de la energía vertida por los contadores con autoconsumo.
@@ -133,6 +142,16 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 - Primera versión: fase por correlación de tensiones con el supervisor (V), equilibrado y salidas de BT.
 
 ## Agente de descarga (agente/descarga_ftp.ps1)
+
+### v1.5.0 — 2026-12-11
+- Varios FTP (lista `ftps` de `ftp_config.json`, uno por distribuidora) descargando a la misma carpeta; contraseña por FTP (`clave_<id>.dat`); `-Ftp <id>` para uno solo (descarga, `-Probar`, `-Diagnostico`, `-GuardarClave`).
+- Estado por FTP en `estado.json` (`ftps`) y qué FTP trae cada concentrador (`concentrador_ftp.json`). Si falla un FTP, los demás siguen.
+- Compatible con la configuración anterior (un solo FTP y `clave.dat`).
+
+### Servicio local v1.2.0 — 2026-12-11
+- `/api/config` (leer y guardar los FTP y la carpeta común, sin contraseñas), `/api/clave` (guarda la contraseña de un FTP cifrada con DPAPI), `?ftp=` en descargar y diagnóstico.
+- `-ConLaApp`: se cierra solo cuando la aplicación deja de enviar latidos (3 min) o avisa de que se cierra (20 s); nunca a mitad de una descarga.
+- `-CrearAcceso` (`instalar_acceso.bat`): acceso directo «Fases y salidas BT» en el escritorio y enlace `fasesbt://` para que la aplicación arranque el servicio. `-Abrir` (`abrir_fases_bt.bat`): arranca el servicio y abre la aplicación. `-QuitarAcceso`.
 
 ### Servicio local v1.1.1 — 2026-12-11
 - Las listas de archivos se envían siempre como lista, aunque tengan un solo elemento.

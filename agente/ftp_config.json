@@ -1,12 +1,19 @@
 {
-  "protocolo": "ftp",
-  "servidor": "ftp.ejemplo.es",
-  "puerto": "",
-  "usuario": "usuario_ftp",
-  "carpeta_remota": "/",
   "carpeta_local": "C:\\FasesBT\\datos",
+  "url_app": "https://electricacantona-stack.github.io/fases-bt/",
+  "ftps": [
+    {
+      "id": "ejemplo",
+      "nombre": "DISTRIBUIDORA DE EJEMPLO",
+      "protocolo": "ftp",
+      "servidor": "ftp.ejemplo.es",
+      "puerto": "",
+      "usuario": "usuario_ftp",
+      "carpeta_remota": "/",
+      "activo": true
+    }
+  ],
   "concentradores": [],
-  "aceptar_certificado": false,
   "cada_horas": 4,
   "correo": {
     "smtp": "",

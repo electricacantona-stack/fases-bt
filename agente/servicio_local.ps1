@@ -1,8 +1,9 @@
 ﻿<#
-  Servicio local del agente · Fases y salidas BT · v1.1.1
+  Servicio local del agente · Fases y salidas BT · v1.2.0
 
   Deja que la aplicación web (GitHub Pages) use el agente de descarga de ESTE PC:
-    - actualizar las descargas del FTP al momento,
+    - actualizar las descargas de los FTP al momento,
+    - configurar los FTP de cada distribuidora y guardar sus contraseñas (cifradas, solo en este PC),
     - abrir la carpeta de descargas en el Explorador,
     - leer los archivos descargados de cada concentrador sin elegir la carpeta a mano.
 
@@ -10,22 +11,71 @@
   que traen la clave de vinculación (clave_servicio.txt) desde un origen permitido.
 
   Uso:
-    iniciar_servicio_local.bat                         arranca el servicio (deja la ventana abierta)
-    powershell -File .\servicio_local.ps1 -Instalar    lo arranca solo al iniciar sesión en Windows
+    instalar_acceso.bat                                UNA vez: acceso directo «Fases y salidas BT» en el escritorio
+                                                       y arranque del servicio desde la aplicación (fasesbt://)
+    abrir_fases_bt.bat (o el acceso directo)           arranca el servicio en segundo plano y abre la aplicación;
+                                                       el servicio se cierra solo al cerrar la aplicación
+    iniciar_servicio_local.bat                         arranca el servicio en una ventana (para ver qué hace)
+    powershell -File .\servicio_local.ps1 -Instalar    lo arranca solo al iniciar sesión en Windows (no se cierra)
     powershell -File .\servicio_local.ps1 -Desinstalar
 #>
 param(
   [int]$Puerto = 8770,
   [switch]$Instalar,
-  [switch]$Desinstalar
+  [switch]$Desinstalar,
+  [switch]$ConLaApp,
+  [switch]$Abrir,
+  [switch]$CrearAcceso,
+  [switch]$QuitarAcceso
 )
 $ErrorActionPreference = 'Stop'
-$VersionServicio = '1.1.1'
+$VersionServicio = '1.2.0'
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Yo = $MyInvocation.MyCommand.Path
 $Config = Join-Path $Aqui 'ftp_config.json'
 $Script = Join-Path $Aqui 'descarga_ftp.ps1'
 $ClaveFile = Join-Path $Aqui 'clave_servicio.txt'
 $Tarea = 'Fases BT - servicio local del agente'
+$ProtoKey = 'HKCU:\Software\Classes\fasesbt'
+$UrlApp = 'https://electricacantona-stack.github.io/fases-bt/'
+try { $u0 = (Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json).url_app; if ($u0) { $UrlApp = $u0 } } catch { }
+
+function Servicio-Activo {
+  try { $r = Invoke-WebRequest -Uri "http://localhost:$Puerto/api/info" -UseBasicParsing -TimeoutSec 2; return $true }
+  catch { if ($_.Exception.Response) { return $true }; return $false }   # 401 = está en marcha
+}
+function Arrancar-Oculto {
+  Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Yo`" -ConLaApp" -WorkingDirectory $Aqui -WindowStyle Hidden | Out-Null
+}
+if ($Abrir) {
+  # Acceso directo: arranca el servicio (si no está ya) y abre la aplicación en el navegador predeterminado
+  if (-not (Servicio-Activo)) { Arrancar-Oculto }
+  Start-Process $UrlApp
+  exit 0
+}
+if ($CrearAcceso) {
+  # 1) La aplicación puede arrancar el servicio con el enlace fasesbt:// (el navegador pregunta la primera vez)
+  New-Item -Path "$ProtoKey\shell\open\command" -Force | Out-Null
+  Set-ItemProperty -Path $ProtoKey -Name '(default)' -Value 'URL:Fases y salidas BT - servicio local'
+  Set-ItemProperty -Path $ProtoKey -Name 'URL Protocol' -Value ''
+  Set-ItemProperty -Path "$ProtoKey\shell\open\command" -Name '(default)' -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Yo`" -ConLaApp"
+  # 2) Acceso directo en el escritorio
+  $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Fases y salidas BT.lnk'
+  $sh = New-Object -ComObject WScript.Shell; $s = $sh.CreateShortcut($lnk)
+  $s.TargetPath = 'powershell.exe'; $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Yo`" -Abrir"
+  $s.WorkingDirectory = $Aqui; $s.WindowStyle = 7; $s.IconLocation = "$env:SystemRoot\System32\shell32.dll,13"; $s.Description = 'Abre Fases y salidas BT y arranca el servicio local del agente'
+  $s.Save()
+  Write-Host "Listo:" -ForegroundColor Green
+  Write-Host "  - Acceso directo en el escritorio: $lnk"
+  Write-Host '  - La aplicación podrá arrancar el servicio sola (la primera vez el navegador pregunta si abrir «Fases y salidas BT»: marca «Permitir siempre»).'
+  Write-Host '  - Al cerrar la aplicación, el servicio se cierra solo en un minuto.'
+  exit 0
+}
+if ($QuitarAcceso) {
+  Remove-Item -Path $ProtoKey -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Fases y salidas BT.lnk') -Force -ErrorAction SilentlyContinue
+  Write-Host 'Acceso directo y arranque desde la aplicación quitados.'; exit 0
+}
 
 if ($Desinstalar) {
   Unregister-ScheduledTask -TaskName $Tarea -Confirm:$false -ErrorAction SilentlyContinue
@@ -79,16 +129,66 @@ function Iniciar-Descarga([string]$extra = '') {
   if ($job.proc -and -not $job.proc.HasExited) { return $false }
   New-Item -ItemType Directory -Force -Path (Join-Path $Root '_estado') | Out-Null
   $job.offset = $(if (Test-Path $logFile) { (Get-Item $logFile).Length } else { 0 })
-  $job.inicio = Get-Date; $job.fin = $null; $job.codigo = $null; $job.tipo = $(if ($extra) { 'diagnostico' } else { 'descarga' })
+  $job.inicio = Get-Date; $job.fin = $null; $job.codigo = $null; $job.tipo = $(if ($extra -match 'Diagnostico') { 'diagnostico' } else { 'descarga' })
   $job.proc = Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`" $extra" -WorkingDirectory $Aqui -WindowStyle Hidden -PassThru
   return $true
+}
+# ---------- Configuración de los FTP (una entrada por distribuidora) ----------
+$CamposFtp = @('id', 'nombre', 'protocolo', 'servidor', 'puerto', 'usuario', 'carpeta_remota', 'ftp_activo', 'ftp_epsv', 'aceptar_certificado', 'usar_proxy', 'subcarpetas_remotas', 'activo', 'archivo_clave')
+$CamposLegado = @('protocolo', 'servidor', 'puerto', 'usuario', 'carpeta_remota', 'ftp_activo', 'ftp_epsv', 'aceptar_certificado', 'subcarpetas_remotas')
+function Clave-De($f) {
+  if ($f.archivo_clave) { return (Join-Path $Aqui ([IO.Path]::GetFileName([string]$f.archivo_clave))) }
+  return (Join-Path $Aqui ('clave_' + ([string]$f.id -replace '[^A-Za-z0-9_-]', '_') + '.dat'))
+}
+function Leer-Ftps {
+  $f = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json
+  $l = @(); $legado = $false
+  if (@($f.ftps).Count) { $l = @($f.ftps) }
+  elseif ($f.servidor) { $legado = $true; $o = [ordered]@{ id = 'principal'; nombre = ''; archivo_clave = 'clave.dat' }; foreach ($k in $CamposLegado) { $o[$k] = $f.$k }; $l = @([pscustomobject]$o) }
+  $out = @($l | ForEach-Object { $x = [ordered]@{}; foreach ($k in $CamposFtp) { $x[$k] = $_.$k }; $cl = Clave-De $_; $x.clave_guardada = (Test-Path $cl); $x.clave_fecha = $(if (Test-Path $cl) { (Get-Item $cl).LastWriteTime.ToString('s') } else { '' }); [pscustomobject]$x })
+  return @{ config = $Config; carpeta_local = $f.carpeta_local; url_app = $UrlApp; legado = $legado; ftps = $out }
+}
+function Guardar-Ftps($b) {
+  $f = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json
+  $lista = @()
+  foreach ($x in @($b.ftps)) {
+    $id = [string]$x.id
+    if ($id -notmatch '^[A-Za-z0-9_-]{1,40}$') { throw "Identificador de FTP no válido: $id" }
+    $srv = ([string]$x.servidor).Trim()
+    if ($srv -match '^[a-z]+://|[\s/\\]') { throw "Servidor no válido para $($x.nombre): pon solo el nombre o la IP" }
+    if (@('ftp', 'ftps-explicito', 'ftps-implicito', 'sftp') -notcontains [string]$x.protocolo) { throw "Protocolo no válido para $($x.nombre)" }
+    $o = [ordered]@{}
+    foreach ($k in $CamposFtp) { if ($null -ne $x.$k -and $x.$k -ne '') { $o[$k] = $x.$k } }
+    $o.servidor = $srv
+    if ($o.archivo_clave) { $o.archivo_clave = [IO.Path]::GetFileName([string]$o.archivo_clave) }
+    $lista += [pscustomobject]$o
+  }
+  Copy-Item $Config ($Config + '.bak') -Force
+  foreach ($k in $CamposLegado) { $f.PSObject.Properties.Remove($k) }
+  $f | Add-Member -NotePropertyName ftps -NotePropertyValue $lista -Force
+  if ($b.carpeta_local) { $f | Add-Member -NotePropertyName carpeta_local -NotePropertyValue ([string]$b.carpeta_local) -Force }
+  [IO.File]::WriteAllText($Config, ($f | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
+}
+function Guardar-Clave($b) {
+  $c = Leer-Ftps; $x = @($c.ftps | Where-Object { $_.id -eq [string]$b.ftp })
+  if (-not $x.Count) { throw 'Ese FTP no está en ftp_config.json: guarda antes su configuración.' }
+  if (-not [string]$b.clave) { throw 'Falta la contraseña.' }
+  $ruta = Clave-De $x[0]
+  ConvertTo-SecureString ([string]$b.clave) -AsPlainText -Force | ConvertFrom-SecureString | Set-Content $ruta -Encoding ASCII
+  return $ruta
+}
+function Leer-Cuerpo($req) {
+  if ($req.ContentLength64 -gt 65536) { throw 'Petición demasiado grande' }
+  $sr = New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8); $t = $sr.ReadToEnd(); $sr.Close()
+  if ($t) { return ($t | ConvertFrom-Json) } else { return $null }
 }
 function Resumen-Ftp {
   # Datos de acceso al FTP de ftp_config.json, para revisarlos en la aplicación. Nunca la contraseña.
   try { $f = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return @{ error = "No se puede leer ftp_config.json: $($_.Exception.Message)" } }
   $clave = Join-Path $Aqui 'clave.dat'
+  if (@($f.ftps).Count) { $p = @($f.ftps)[0]; $clave = Clave-De $p; $f = [pscustomobject]@{ protocolo = $p.protocolo; servidor = $p.servidor; puerto = $p.puerto; usuario = $p.usuario; carpeta_remota = $p.carpeta_remota; carpeta_local = $f.carpeta_local; ftp_activo = $p.ftp_activo; ftp_epsv = $p.ftp_epsv; aceptar_certificado = $p.aceptar_certificado; usar_proxy = $p.usar_proxy; varios = @($f.ftps).Count } }
   return @{ config = $Config; protocolo = $f.protocolo; servidor = $f.servidor; puerto = $f.puerto; usuario = $f.usuario; carpeta_remota = $f.carpeta_remota; carpeta_local = $f.carpeta_local
-    ftp_activo = [bool]$f.ftp_activo; ftp_epsv = [bool]$f.ftp_epsv; aceptar_certificado = [bool]$f.aceptar_certificado; usar_proxy = [bool]$f.usar_proxy
+    ftp_activo = [bool]$f.ftp_activo; ftp_epsv = [bool]$f.ftp_epsv; aceptar_certificado = [bool]$f.aceptar_certificado; usar_proxy = [bool]$f.usar_proxy; varios = [int]$f.varios
     clave_guardada = (Test-Path $clave); clave_fecha = $(if (Test-Path $clave) { (Get-Item $clave).LastWriteTime.ToString('s') } else { '' }) }
 }
 function Concentradores {
@@ -114,19 +214,20 @@ function Archivos-De($cnc) {
 $http = New-Object Net.HttpListener
 $http.Prefixes.Add("http://localhost:$Puerto/")
 try { $http.Start() } catch {
+  if ($ConLaApp) { exit 0 }   # ya hay un servicio en marcha
   Write-Host "No se pudo abrir http://localhost:$Puerto : $($_.Exception.Message)" -ForegroundColor Red
   Write-Host '- Si ya hay otra ventana del servicio abierta, usa esa.'
   Write-Host '- Si dice "Acceso denegado", ejecuta UNA vez en PowerShell como administrador:'
   Write-Host "    netsh http add urlacl url=http://localhost:$Puerto/ user=$env:USERDOMAIN\$env:USERNAME"
   Read-Host 'Pulsa Enter para salir'; exit 1
 }
-try { Set-Clipboard -Value $Clave } catch { }
+if (-not $ConLaApp) { try { Set-Clipboard -Value $Clave } catch { } }
 Write-Host "Servicio local del agente v$VersionServicio en http://localhost:$Puerto" -ForegroundColor Green
 Write-Host "Configuración: $Config"
 Write-Host "Carpeta de datos: $Root"
 Write-Host "Clave de vinculación (copiada al portapapeles): $Clave"
 Write-Host 'Pégala una vez en la aplicación: 3. Cargar datos → Agente de descarga de este PC → Vincular.'
-Write-Host 'Deja esta ventana abierta mientras uses la aplicación (Ctrl+C para parar).'
+Write-Host $(if ($ConLaApp) { 'Arrancado por la aplicación: se cerrará solo al cerrarla.' } else { 'Deja esta ventana abierta mientras uses la aplicación (Ctrl+C para parar).' })
 
 function Responder($ctx, [int]$code, $obj, [string]$tipo) {
   $res = $ctx.Response; $origin = $ctx.Request.Headers['Origin']
@@ -144,8 +245,18 @@ function Responder($ctx, [int]$code, $obj, [string]$tipo) {
   $res.OutputStream.Close()
 }
 
+# Con -ConLaApp el servicio se cierra solo cuando la aplicación deja de dar señales (latido) o avisa de que se cierra.
+$latido = Get-Date; $adios = $null; $pend = $null
+function Debe-Cerrar {
+  if ($job.proc -and -not $job.proc.HasExited) { return $false }   # nunca a mitad de una descarga
+  $ahora = Get-Date
+  if ($adios -and $adios -gt $latido -and ($ahora - $adios).TotalSeconds -gt 20) { return $true }
+  return (($ahora - $latido).TotalSeconds -gt 180)
+}
 while ($http.IsListening) {
-  $ctx = $http.GetContext()
+  if (-not $pend) { $pend = $http.BeginGetContext($null, $null) }
+  if (-not $pend.AsyncWaitHandle.WaitOne(2000)) { if ($ConLaApp -and (Debe-Cerrar)) { break }; continue }
+  $ctx = $http.EndGetContext($pend); $pend = $null
   try {
     $req = $ctx.Request; $ruta = $req.Url.AbsolutePath; $m = $req.HttpMethod
     # ftp_config.json se vuelve a leer en cada petición: si cambias "carpeta_local" no hace falta reiniciar
@@ -153,19 +264,30 @@ while ($http.IsListening) {
     $origin = $req.Headers['Origin']
     if ($m -eq 'OPTIONS') { Responder $ctx 204 $null; continue }
     if ($origin -and ($Origenes -notcontains $origin)) { Responder $ctx 403 @{ error = "Origen no permitido: $origin" }; continue }
+    # Aviso de cierre de la aplicación (navigator.sendBeacon no puede enviar cabeceras: la clave va en la URL)
+    if ($ruta -eq '/api/adios') { if ($req.QueryString['clave'] -eq $Clave) { $adios = Get-Date }; Responder $ctx 204 $null; continue }
     if ($req.Headers['X-Clave-Agente'] -ne $Clave) { Responder $ctx 401 @{ error = 'Falta la clave de vinculación o no es correcta.' }; continue }
     $q = $req.QueryString
+    $latido = Get-Date
+    $ftpQ = [string]$q['ftp']; if ($ftpQ -and $ftpQ -notmatch '^[A-Za-z0-9_-]{1,40}$') { Responder $ctx 400 @{ error = 'FTP no válido' }; continue }
+    $extraFtp = $(if ($ftpQ) { " -Ftp $ftpQ" } else { '' })
     switch -regex ($ruta) {
+      '^/api/latido$' { Responder $ctx 200 @{ ok = $true; con_la_app = [bool]$ConLaApp }; break }
+      '^/api/config$' {
+        if ($m -eq 'POST') { Guardar-Ftps (Leer-Cuerpo $req); Responder $ctx 200 (Leer-Ftps); break }
+        Responder $ctx 200 (Leer-Ftps); break
+      }
+      '^/api/clave$' { if ($m -ne 'POST') { Responder $ctx 405 @{ error = 'Usa POST' }; break }; $null = Guardar-Clave (Leer-Cuerpo $req); Responder $ctx 200 @{ guardada = $true }; break }
       '^/api/info$' {
         $est = $null; $ef = Join-Path $Root '_estado\estado.json'
         if (Test-Path $ef) { try { $est = Get-Content $ef -Raw -Encoding UTF8 | ConvertFrom-Json } catch { } }
         $va = ''; try { $va = ((Select-String -Path $Script -Pattern "VersionAgente = '([\d.]+)'" | Select-Object -First 1).Matches[0].Groups[1].Value) } catch { }
-        Responder $ctx 200 @{ version_servicio = $VersionServicio; version_agente = $va; carpeta = $Root; equipo = $env:COMPUTERNAME; usuario_windows = $env:USERNAME; ftp = (Resumen-Ftp); concentradores = (Concentradores); estado = $est; tarea = (Estado-Tarea) }
+        Responder $ctx 200 @{ version_servicio = $VersionServicio; version_agente = $va; con_la_app = [bool]$ConLaApp; acceso_instalado = (Test-Path $ProtoKey); carpeta = $Root; equipo = $env:COMPUTERNAME; usuario_windows = $env:USERNAME; ftp = (Resumen-Ftp); concentradores = (Concentradores); estado = $est; tarea = (Estado-Tarea) }
         break
       }
-      '^/api/descargar$' { if ($m -ne 'POST') { Responder $ctx 405 @{ error = 'Usa POST' }; break }; $ok = Iniciar-Descarga; Responder $ctx 200 @{ iniciada = $ok; tarea = (Estado-Tarea) }; break }
+      '^/api/descargar$' { if ($m -ne 'POST') { Responder $ctx 405 @{ error = 'Usa POST' }; break }; $ok = Iniciar-Descarga $extraFtp.Trim(); Responder $ctx 200 @{ iniciada = $ok; tarea = (Estado-Tarea) }; break }
       '^/api/diagnostico$' {
-        if ($m -eq 'POST') { $ok = Iniciar-Descarga '-Diagnostico'; Responder $ctx 200 @{ iniciada = $ok; tarea = (Estado-Tarea) }; break }
+        if ($m -eq 'POST') { $ok = Iniciar-Descarga ('-Diagnostico' + $extraFtp); Responder $ctx 200 @{ iniciada = $ok; tarea = (Estado-Tarea) }; break }
         $df = Join-Path $Root '_estado\diagnostico.json'
         if (-not (Test-Path $df)) { Responder $ctx 404 @{ error = 'Todavía no hay diagnóstico' }; break }
         Responder $ctx 200 (Get-Content $df -Raw -Encoding UTF8 | ConvertFrom-Json); break
@@ -191,3 +313,4 @@ while ($http.IsListening) {
     try { Responder $ctx 500 @{ error = $_.Exception.Message } } catch { }
   }
 }
+$http.Stop()
