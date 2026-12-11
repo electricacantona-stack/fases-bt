@@ -5,6 +5,10 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.21.1 — 2026-12-11
+- Unidad de la energía: si no hay S14 del supervisor ni S05 de los contadores, se decide con el propio supervisor (un trafo no puede dar menos de 5 kWh/día). En PENELAS salía «1 kWh» al día en lugar de unos 850 kWh.
+- Si solo hay cierres del supervisor (ningún contador con S05/S04 esos días), ya no se muestra un 100 % de pérdidas: se enseña la energía del supervisor y se avisa de que faltan los cierres de los contadores.
+
 ### v1.21.0 — 2026-12-11
 - **Energía facturada frente al supervisor** (pestaña «5. Energía»): se sube el Excel de facturación por CT (.xlsx, una fila por factura con «CT» y «ENERGIA FACTURADA», o la tabla resumen). Se lee en el navegador, sin librerías externas.
 - Cada CT del informe se asigna solo a su centro (por nombre, con «CT» y números romanos normalizados, p. ej. «CT FOZARA I» = «FOZARA 1», o por código de CT); lo que no cuadre se elige a mano y se recuerda. Se propone el mes de emisión y se puede cambiar.
