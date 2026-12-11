@@ -1,5 +1,5 @@
 ﻿<#
-  Servicio local del agente · Fases y salidas BT · v1.2.1
+  Servicio local del agente · Fases y salidas BT · v1.2.2
 
   Deja que la aplicación web (GitHub Pages) use el agente de descarga de ESTE PC:
     - actualizar las descargas de los FTP al momento,
@@ -29,7 +29,7 @@ param(
   [switch]$QuitarAcceso
 )
 $ErrorActionPreference = 'Stop'
-$VersionServicio = '1.2.1'
+$VersionServicio = '1.2.2'
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Yo = $MyInvocation.MyCommand.Path
 $Config = Join-Path $Aqui 'ftp_config.json'
@@ -215,10 +215,30 @@ function Archivos-De($cnc) {
 # ---------- HTTP ----------
 $http = New-Object Net.HttpListener
 $http.Prefixes.Add("http://localhost:$Puerto/")
-try { $http.Start() } catch {
-  if ($ConLaApp) { exit 0 }   # ya hay un servicio en marcha
-  Write-Host "No se pudo abrir http://localhost:$Puerto : $($_.Exception.Message)" -ForegroundColor Red
-  Write-Host '- Si ya hay otra ventana del servicio abierta, usa esa.'
+function Parar-Otros {
+  # Cierra otras copias de este servicio (p. ej. una versión anterior arrancada oculta por la aplicación)
+  $n = 0
+  try {
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'servicio_local\.ps1' } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $n++ }
+  } catch { }
+  return $n
+}
+$abierto = $false; $errStart = ''
+try { $http.Start(); $abierto = $true } catch {
+  $errStart = $_.Exception.Message
+  if ($ConLaApp) { exit 0 }   # ya hay un servicio en marcha: lo usa la aplicación
+  $n = Parar-Otros
+  if ($n) {
+    Write-Host "Había otro servicio en marcha (oculto); se ha cerrado para abrir este." -ForegroundColor Yellow
+    Start-Sleep -Seconds 2
+    $http = New-Object Net.HttpListener; $http.Prefixes.Add("http://localhost:$Puerto/")
+    try { $http.Start(); $abierto = $true } catch { $errStart = $_.Exception.Message }
+  }
+}
+if (-not $abierto) {
+  Write-Host "No se pudo abrir http://localhost:$Puerto : $errStart" -ForegroundColor Red
+  Write-Host '- Si ya hay otra ventana del servicio abierta, usa esa (o ciérrala y vuelve a abrir esta).'
   Write-Host '- Si dice "Acceso denegado", ejecuta UNA vez en PowerShell como administrador:'
   Write-Host "    netsh http add urlacl url=http://localhost:$Puerto/ user=$env:USERDOMAIN\$env:USERNAME"
   Read-Host 'Pulsa Enter para salir'; exit 1

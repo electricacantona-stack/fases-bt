@@ -5,6 +5,9 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.20.1 — 2026-12-11
+- Detalle por contador: el aviso de consumo muy alto comprueba el balance sin ese contador. Si sin él las pérdidas se disparan, indica que es un gran consumidor de este trafo (y que se revise su potencia contratada); si sin él el balance cuadra, avisa de que puede no colgar de este trafo.
+
 ### v1.20.0 — 2026-12-11
 - Nueva pestaña **FTP**: datos de acceso al FTP de cada distribuidora (protocolo, servidor, puerto, usuario, carpeta, modo, subcarpetas, activar/desactivar), con «Probar conexión» y «Descargar ahora» por FTP y «Descargar ahora todos los FTP».
 - **Carpeta de datos común** para todas las distribuidoras, configurable desde la pestaña.
@@ -142,6 +145,9 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 - Primera versión: fase por correlación de tensiones con el supervisor (V), equilibrado y salidas de BT.
 
 ## Agente de descarga (agente/descarga_ftp.ps1)
+
+### Servicio local v1.2.2 — 2026-12-11
+- Al abrir el servicio a mano (`iniciar_servicio_local.bat`) con otra copia oculta en marcha (la que arranca la aplicación, quizá de una versión anterior), la cierra y ocupa su lugar en vez de fallar con «entra en conflicto con un registro existente».
 
 ### v1.5.1 y servicio local v1.2.1 — 2026-12-11
 - Corregido: con el `ftp_config.json` de siempre (un solo FTP, sin lista `ftps`), PowerShell 5.1 contaba una lista vacía como un elemento (`@($null).Count` = 1). El agente creaba un FTP sin nombre («ftp0») y buscaba la contraseña en `clave_ftp0.dat` en lugar de `clave.dat`: «Falta la contraseña de este FTP». El servicio mostraba «usuario (anónimo)» y «contraseña sin guardar».

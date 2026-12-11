@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.20.0">
+<meta name="version" content="1.20.1">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -94,7 +94,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.20.0</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.20.1</span></h1>
   <form id="gh-form" autocomplete="on">
     <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
@@ -114,7 +114,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.20.0</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.20.1</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -503,7 +503,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.20.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.20.1</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1360,7 +1360,7 @@ if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName,
 </script>
 <script>
 {
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.20.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -2714,7 +2714,12 @@ function renderEnergia() {
       const a = [];
       if (d.sup) return '<b>supervisor</b>' + (d.horasDistintas > 1 ? ' · <span class="warn-t">cierra a horas distintas</span>' : '') + (d.sumaPeriodos ? ' · <span class="warn-t">sin total: suma de periodos</span>' : '');
       if (!d.enLista) a.push('<span class="mute">no está en la lista de contadores del centro (no se suma)</span>');
-      if (supK > 0 && d.kwh > supK * 0.15) a.push('<span class="warn-t">consumo muy alto (' + f1(d.kwh / supK * 100) + ' % del supervisor): ¿es otro supervisor o un suministro que no cuelga de este trafo?</span>');
+      if (supK > 0 && d.kwh > supK * 0.15) {
+        // ¿Cuadra el balance sin él? Si sin su energía las pérdidas se disparan, su energía sí pasa por el supervisor
+        const sin = (supK - (suma - d.kwh)) / supK * 100, con = (supK - suma) / supK * 100;
+        if (sin > 25 && con > -5) a.push(`gran consumidor (${f1(d.kwh / supK * 100)} % del supervisor). Cuelga de este trafo: sin él las pérdidas serían del ${f1(sin)} % y con él del ${f1(con)} %. Comprueba que su potencia contratada encaja con este consumo`);
+        else a.push('<span class="warn-t">consumo muy alto (' + f1(d.kwh / supK * 100) + ' % del supervisor): ¿es otro supervisor o un suministro que no cuelga de este trafo? Sin él las pérdidas serían del ' + f1(sin) + ' %</span>');
+      }
       if (supH && d.hora && d.hora !== supH) a.push(`<span class="warn-t">cierra a las ${esc(d.hora)} y el supervisor a las ${esc(supH)}</span>`);
       if (d.horasDistintas > 1) a.push('<span class="warn-t">horas de cierre variables</span>');
       if (d.sumaPeriodos) a.push('sin total: suma de periodos');
@@ -2723,8 +2728,8 @@ function renderEnergia() {
       if (!d.dias) a.push('<span class="warn-t">sin días completos</span>');
       return a.join(' · ');
     };
-    const conAviso = b.detalle.filter(d => !d.sup && avisos(d)).length;
     const suma = b.detalle.filter(d => !d.sup && d.enLista).reduce((x, d) => x + d.kwh, 0);
+    const conAviso = b.detalle.filter(d => !d.sup && avisos(d)).length;
     h += `<details class="box" style="margin-top:16px" ${conAviso ? 'open' : ''}><summary><b>Detalle por contador</b> · energía de cada uno en los días del S05${conAviso ? ` · <span class="warn-t">${conAviso} con avisos</span>` : ''}</summary>
       <p class="small mute">Supervisor ${kwh(supK)} kWh · suma de los contadores ${kwh(suma)} kWh en todos sus días con dato. Si el balance no es creíble, mira aquí: contadores con consumo enorme (otro supervisor o un suministro de otro trafo), cierres a otra hora, contadores que faltan o periodos sin total.</p>
       <div class="scroll"><table class="stack"><thead><tr><th>Contador</th><th class="n">Importada kWh</th><th class="n">Exportada kWh</th><th class="n">Neta kWh</th><th class="n">% del supervisor</th><th class="n">Días</th><th>Hora de cierre</th><th>Periodos</th><th>Avisos</th></tr></thead><tbody>` +
