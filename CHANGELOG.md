@@ -5,6 +5,14 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 
 ## Aplicación (index.html)
 
+### v1.19.0 — 2026-12-11
+- **Distribuidoras y puntos frontera**: distribuidora → puntos frontera (código de frontera/CUPS, equipo de medida, tensión) → centros que cuelgan de cada uno. Se gestionan en «2. Centros»; al editar un punto frontera se marcan sus centros.
+- Barra oscura fija arriba con **Distribuidora** y **Punto frontera**: toda la aplicación (lista de centros, «Tus centros y su carpeta», selector de centro de las pestañas 3 a 8) muestra solo los centros elegidos. La elección se recuerda en cada equipo.
+- La tabla de centros se agrupa por punto frontera. El formulario del centro tiene distribuidora y punto frontera.
+- La primera vez, si ya hay centros, se crea la distribuidora ELECTRICA DE CANTOÑA y se le asignan todos.
+- Se guarda con los centros (navegador, GitHub, servidor y centros.json).
+- Corregido: «(j.comunes || []).map is not a function» al cargar desde el agente cuando `_comunes` tiene un solo archivo (PowerShell 5.1 manda las listas de un elemento como objeto suelto).
+
 ### v1.18.0 — 2026-12-11
 - Acceso con **usuario y contraseña** en lugar de pegar un token de GitHub. Cada usuario lleva su token cifrado con su contraseña en `usuarios.json` del repositorio público (PBKDF2-SHA256 600 000 vueltas + AES-GCM 256); los nombres de usuario solo aparecen como huella.
 - Pestaña *Usuarios* (administradores): crear usuarios (administrador o consulta), *Nueva contraseña*, *Borrar*, y el token de solo lectura de los usuarios de consulta. Lista legible en `usuarios.json` del repositorio de datos (privado).
@@ -113,6 +121,9 @@ Cada versión se sube a GitHub con un commit «vX.Y.Z: resumen» y, si es una ve
 - Primera versión: fase por correlación de tensiones con el supervisor (V), equilibrado y salidas de BT.
 
 ## Agente de descarga (agente/descarga_ftp.ps1)
+
+### Servicio local v1.1.1 — 2026-12-11
+- Las listas de archivos se envían siempre como lista, aunque tengan un solo elemento.
 
 ### v1.4.1 — 2026-12-10
 - Las carpetas del FTP (por ejemplo OK y KO) ya no se intentan descargar como archivos (antes daban «curl (78) The file does not exist»): se reconocen en el listado largo y se saltan, con aviso en el registro.

@@ -1,5 +1,5 @@
 ﻿<#
-  Servicio local del agente · Fases y salidas BT · v1.1.0
+  Servicio local del agente · Fases y salidas BT · v1.1.1
 
   Deja que la aplicación web (GitHub Pages) use el agente de descarga de ESTE PC:
     - actualizar las descargas del FTP al momento,
@@ -20,7 +20,7 @@ param(
   [switch]$Desinstalar
 )
 $ErrorActionPreference = 'Stop'
-$VersionServicio = '1.1.0'
+$VersionServicio = '1.1.1'
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Config = Join-Path $Aqui 'ftp_config.json'
 $Script = Join-Path $Aqui 'descarga_ftp.ps1'
@@ -179,7 +179,7 @@ while ($http.IsListening) {
         Start-Process explorer.exe -ArgumentList "`"$dest`""
         Responder $ctx 200 @{ abierta = $dest }; break
       }
-      '^/api/archivos$' { $l = Archivos-De $q['cnc']; if ($null -eq $l) { Responder $ctx 404 @{ error = 'No existe ese concentrador en la carpeta' } } else { $com = Archivos-De '_comunes'; Responder $ctx 200 @{ cnc = $q['cnc']; archivos = $l; comunes = $(if ($com) { $com } else { @() }) } }; break }
+      '^/api/archivos$' { $l = Archivos-De $q['cnc']; if ($null -eq $l) { Responder $ctx 404 @{ error = 'No existe ese concentrador en la carpeta' } } else { $com = Archivos-De '_comunes'; Responder $ctx 200 @{ cnc = $q['cnc']; archivos = @($l); comunes = @($com | Where-Object { $_ }) } }; break }
       '^/api/archivo$' {
         $c = $q['cnc']; $n = $q['nombre']; $l = Archivos-De $c
         if ($null -eq $l -or -not ($l | Where-Object { $_.nombre -eq $n })) { Responder $ctx 404 @{ error = 'Archivo no encontrado' }; break }

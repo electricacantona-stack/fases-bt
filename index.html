@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.18.0">
+<meta name="version" content="1.19.0">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -58,6 +58,19 @@ select,input[type=text],input[type=number]{min-height:44px;padding:0 10px;border
 .tabs .wrap{display:flex;gap:2px;overflow-x:auto}
 .tabs a{flex:none;padding:12px 16px;color:var(--mute);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
 .ctbar{border-top:1px solid var(--line);background:var(--panel2)}
+.distbar{background:var(--ink);color:#fff}
+.distbar .wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:5px;padding-bottom:5px}
+.distbar label{color:#cfd3da!important;font-weight:600}
+.distbar select{min-height:34px;font-weight:700;min-width:min(260px,40vw);background:#fff;color:var(--ink)}
+.distbar #d-info{color:#cfd3da!important}
+.redgrid{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.redgrid{grid-template-columns:1fr}}
+.dlist{display:grid;gap:6px;margin:8px 0}
+.dlist button{text-align:left;justify-content:flex-start;min-height:40px}
+.dlist button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+tr.grp td{background:var(--panel2);font-weight:700;border-top:2px solid var(--ink)}
+.frchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px;margin-top:6px}
+.frchk label{display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)}
 .ctbar .wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
 .ctbar select{min-width:min(340px,60vw);font-weight:600}
 .ctbar button{min-height:36px;padding:0 12px}
@@ -77,7 +90,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.18.0</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.19.0</span></h1>
   <form id="gh-form" autocomplete="on">
     <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
@@ -97,7 +110,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.18.0</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.19.0</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -113,7 +126,12 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
   </div>
 </div></header>
 
-<nav class="tabs" aria-label="Secciones"><div class="wrap">
+<nav class="tabs" aria-label="Secciones">
+<div class="distbar" id="distbar"><div class="wrap">
+  <label for="d-sel" class="small mute">Distribuidora</label><select id="d-sel" aria-label="Distribuidora"></select>
+  <label for="f-sel" class="small mute">Punto frontera</label><select id="f-sel" aria-label="Punto frontera"></select>
+  <span class="small mute" id="d-info"></span>
+</div></div><div class="wrap">
   <a href="#guia">1. Qué pedir</a><a href="#centros">2. Centros</a><a href="#datos">3. Cargar datos</a><a href="#fases">4. Fases</a><a href="#energia">5. Energía</a><a href="#equilibrado">6. Equilibrado</a><a href="#salidas">7. Salidas BT</a><a href="#topologia">8. Topología PRIME</a><a href="#usuarios" id="nav-usuarios" hidden>Usuarios</a>
 </div>
 <div class="ctbar" id="ctbar" hidden><div class="wrap">
@@ -204,12 +222,44 @@ tr.sel td{background:rgba(200,30,30,.06)}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{min-height:36px;padding:0 10px;font-size:14px}
 </style>
 <section class="view band" id="v-centros"><div class="wrap">
+  <h2 style="margin:0 0 6px">Distribuidoras y puntos frontera</h2>
+  <p class="small mute" style="margin-top:0">Primero la distribuidora; dentro, sus puntos frontera (con su equipo de medida) y, colgando de cada uno, sus centros de transformación. Arriba, en la barra oscura, eliges qué distribuidora y punto frontera ves en toda la aplicación.</p>
+  <div class="redgrid" id="red-box">
+    <div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Distribuidoras</h3><button type="button" id="dist-new" class="pri">Nueva</button></div>
+      <div class="dlist" id="dist-list"></div>
+      <form id="dist-form" hidden style="display:grid;gap:8px;margin-top:8px">
+        <label class="small">Nombre *<input type="text" id="dist-nombre" required></label>
+        <label class="small">Código (p. ej. R1-xxx)<input type="text" id="dist-codigo"></label>
+        <label class="small">Notas<input type="text" id="dist-notas"></label>
+        <div class="row"><button type="submit" class="pri">Guardar</button><button type="button" id="dist-cancel">Cancelar</button><span class="warn-t small" id="dist-err"></span></div>
+      </form>
+    </div>
+    <div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0" id="fr-title">Puntos frontera</h3><button type="button" id="fr-new" class="pri">Nuevo punto frontera</button></div>
+      <form id="fr-form" class="box" hidden style="margin-top:10px">
+        <h3 id="fr-form-t" style="margin-top:0">Nuevo punto frontera</h3>
+        <div class="ctform">
+          <label>Nombre *<input type="text" id="fr-nombre" required></label>
+          <label>Código de frontera / CUPS<input type="text" id="fr-codigo"></label>
+          <label>Equipo de medida (contador)<input type="text" id="fr-contador" placeholder="Nº de serie o ID de telegestión"></label>
+          <label>Tensión<input type="text" id="fr-tension" placeholder="p. ej. 20 kV"></label>
+          <label class="wide">Notas<input type="text" id="fr-notas"></label>
+        </div>
+        <p class="small" style="margin:12px 0 0"><b>Centros que cuelgan de este punto frontera</b> (marca los que correspondan):</p>
+        <div class="frchk" id="fr-cts"></div>
+        <div class="row" style="margin-top:12px"><button type="submit" class="pri">Guardar</button><button type="button" id="fr-cancel">Cancelar</button><span class="warn-t small" id="fr-err"></span></div>
+      </form>
+      <div id="fr-out" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:24px 0 18px">
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Centros de transformación</h2>
     <div class="row"><button id="ct-new" type="button" class="pri">Nuevo centro</button><button id="ct-export" type="button">Guardar centros.json</button><label class="btn" for="ct-import">Importar centros.json</label><input id="ct-import" type="file" accept=".json" hidden></div></div>
   <p class="small mute" style="margin-top:0">Cada centro tiene su concentrador y el supervisor de cabecera de ese concentrador. Al cargar los datos de un concentrador, la aplicación usa ese supervisor y muestra el nombre del centro. Guarda <code>centros.json</code> en la carpeta de datos: se lee solo al abrir la carpeta y así lo tienes en cualquier equipo.</p>
   <form id="ct-form" class="box" hidden>
     <h3 id="ct-form-t">Nuevo centro</h3>
     <div class="ctform">
+      <label>Distribuidora<select id="ct-dist"></select></label>
+      <label>Punto frontera<select id="ct-fr"></select></label>
       <label>Nombre del centro *<input type="text" id="ct-nombre" required></label>
       <label>Código del CT<input type="text" id="ct-codigo"></label>
       <label>Concentrador *<input type="text" id="ct-cnc" list="ct-cnc-list" required autocomplete="off"><span class="hint" id="ct-cnc-info"></span><datalist id="ct-cnc-list"></datalist></label>
@@ -444,7 +494,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.18.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.19.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1251,7 +1301,7 @@ if (typeof module !== 'undefined') module.exports = { energyBalance, isDataName,
 </script>
 <script>
 {
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.19.0';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1326,6 +1376,8 @@ async function bytesToText(u8) {
   if (k === 'zip') throw new Error('es un .zip: descomprímelo en la carpeta (la aplicación de escritorio lo hace sola)');
   return new TextDecoder().decode(u8);
 }
+// PowerShell 5.1 manda una lista de un solo elemento como objeto suelto: se normaliza siempre a lista
+const lista = x => Array.isArray(x) ? x : x == null || x === '' ? [] : [x];
 // Carpeta local elegida para cada centro (ver «Carpeta local de cada centro»)
 const FH = { mem: new Map(), api: typeof window.showDirectoryPicker === 'function', names: {} };
 try { FH.names = JSON.parse(localStorage.getItem('fasesBT.carpetas') || '{}') || {}; } catch (e) { FH.names = {}; }
@@ -1550,18 +1602,22 @@ function renderFiles() {
 // ---- Registro de centros de transformación ----
 const CT_KEY = 'fasesBT.centros';
 let centros = SRV ? [] : (store.get(CT_KEY) || {}).centros || [];
+// Distribuidoras y puntos frontera (v1.19.0): distribuidora → puntos frontera (equipo de medida) → centros
+const normRed = r => ({ distribuidoras: Array.isArray(r && r.distribuidoras) ? r.distribuidoras : [], fronteras: Array.isArray(r && r.fronteras) ? r.fronteras : [] });
+let red = normRed(SRV ? null : (store.get(CT_KEY) || {}).red);
 let knownCncs = new Map(); // concentradores vistos en la última carpeta o en el FTP
 let ctEdit = null, ctDel = null;
-const pushCentros = debounce(() => api('PUT', '/api/centros', { centros }).then(() => srvMsg('Centros guardados en el servidor')).catch(e => srvMsg('No se pudieron guardar los centros: ' + e.message, true)), 500);
-const saveCentros = () => { if (!REMOTE) store.set(CT_KEY, { version: 1, centros }); else if (!RO) { if (REMOTE === 'srv') pushCentros(); else ghQueue('centros'); } };
+const pushCentros = debounce(() => api('PUT', '/api/centros', { centros, red }).then(() => srvMsg('Centros guardados en el servidor')).catch(e => srvMsg('No se pudieron guardar los centros: ' + e.message, true)), 500);
+const saveCentros = () => { if (!REMOTE) store.set(CT_KEY, { version: 1, centros, red }); else if (!RO) { if (REMOTE === 'srv') pushCentros(); else ghQueue('centros'); } };
 const ctOf = cnc => centros.find(c => c.cnc && c.cnc.toUpperCase() === String(cnc || '').toUpperCase());
 function mergeCentros(obj, origen) {
   const list = Array.isArray(obj) ? obj : obj && Array.isArray(obj.centros) ? obj.centros : null;
   if (!list) return 0;
   let n = 0;
+  if (obj && obj.red) { const r = normRed(obj.red); for (const k of ['distribuidoras', 'fronteras']) for (const x of r[k]) { const i = red[k].findIndex(y => y.id === x.id); if (i >= 0) red[k][i] = Object.assign({}, red[k][i], x); else red[k].push(x); } }
   for (const c of list) {
     if (!c || !c.cnc) continue;
-    const x = { id: c.id || 'ct_' + Math.random().toString(36).slice(2, 9), nombre: String(c.nombre || c.cnc), codigo: c.codigo || '', cnc: String(c.cnc).toUpperCase(), sup: c.sup || '', kva: c.kva || '', salidas: c.salidas || '', ubicacion: c.ubicacion || '', notas: c.notas || '', carpeta: c.carpeta || '', resumen: c.resumen || null };
+    const x = { id: c.id || 'ct_' + Math.random().toString(36).slice(2, 9), nombre: String(c.nombre || c.cnc), codigo: c.codigo || '', cnc: String(c.cnc).toUpperCase(), sup: c.sup || '', kva: c.kva || '', salidas: c.salidas || '', ubicacion: c.ubicacion || '', notas: c.notas || '', carpeta: c.carpeta || '', resumen: c.resumen || null, distId: c.distId || '', fronteraId: c.fronteraId || '' };
     const i = centros.findIndex(y => y.id === x.id || y.cnc === x.cnc);
     if (i >= 0) centros[i] = Object.assign({}, centros[i], x, { resumen: centros[i].resumen || x.resumen }); else centros.push(x);
     n++;
@@ -1579,16 +1635,163 @@ function ctStatus(c) {
   const k = knownCncs.get(c.cnc);
   return k ? `${k.files.length} archivos · ${fmtDay(k.first)} – ${fmtDay(k.last)}` : '<span class="mute">sin datos en la carpeta abierta</span>';
 }
+// ---- Distribuidoras y puntos frontera ----
+const SEL = { dist: '', fr: '' };
+try { SEL.dist = localStorage.getItem('fasesBT.dist') || ''; SEL.fr = localStorage.getItem('fasesBT.fr') || ''; } catch (e) {}
+const nid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const distDe = id => red.distribuidoras.find(d => d.id === id);
+const frDe = id => red.fronteras.find(f => f.id === id);
+const fronterasDe = distId => red.fronteras.filter(f => f.distId === distId).sort((a, b) => a.nombre.localeCompare(b.nombre));
+function selValida() {
+  if (red.distribuidoras.length && !distDe(SEL.dist)) SEL.dist = red.distribuidoras.slice().sort((a, b) => a.nombre.localeCompare(b.nombre))[0].id;
+  if (!red.distribuidoras.length) SEL.dist = '';
+  if (SEL.fr && (!frDe(SEL.fr) || frDe(SEL.fr).distId !== SEL.dist)) SEL.fr = '';
+  try { localStorage.setItem('fasesBT.dist', SEL.dist); localStorage.setItem('fasesBT.fr', SEL.fr); } catch (e) {}
+}
+// Centros que se ven con la distribuidora y el punto frontera elegidos (los que no tienen distribuidora se ven siempre, para asignarlos)
+function centrosVis() {
+  selValida();
+  if (!red.distribuidoras.length) return centros.slice();
+  return centros.filter(c => SEL.fr ? c.fronteraId === SEL.fr : (c.distId === SEL.dist || !distDe(c.distId)));
+}
+function gruposCentros(list) {
+  const g = [];
+  for (const f of fronterasDe(SEL.dist)) {
+    if (SEL.fr && f.id !== SEL.fr) continue;
+    const cts = list.filter(c => c.fronteraId === f.id);
+    g.push({ fr: f, cts, titulo: `Punto frontera ${esc(f.nombre)}${f.codigo ? ' · ' + esc(f.codigo) : ''}${f.contador ? ' · equipo de medida ' + esc(f.contador) : ''} · ${cts.length} ${cts.length === 1 ? 'centro' : 'centros'}` });
+  }
+  const sinFr = list.filter(c => !SEL.fr && distDe(c.distId) && !(frDe(c.fronteraId) && frDe(c.fronteraId).distId === c.distId));
+  if (sinFr.length) g.push({ fr: null, cts: sinFr, titulo: 'Sin punto frontera asignado' });
+  const sinDist = list.filter(c => !distDe(c.distId));
+  if (sinDist.length && red.distribuidoras.length) g.push({ fr: null, cts: sinDist, titulo: '<span class="warn-t">Sin distribuidora asignada</span> · pulsa «Editar» para asignarla' });
+  if (!red.distribuidoras.length) return [{ fr: null, cts: list, titulo: '' }];
+  return g.filter(x => x.cts.length || x.fr);
+}
+// La primera vez, con centros ya creados y sin distribuidoras: se crea la distribuidora y se le asignan todos
+function asegurarRed() {
+  if (red.distribuidoras.length || !centros.length || RO) { renderSelRed(); return; }
+  const d = { id: nid('di'), nombre: 'ELECTRICA DE CANTOÑA', codigo: '', notas: '' };
+  red.distribuidoras.push(d); centros.forEach(c => { if (!c.distId) c.distId = d.id; });
+  SEL.dist = d.id; saveCentros(); renderSelRed();
+}
+function renderSelRed() {
+  selValida();
+  const ds_ = red.distribuidoras.slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
+  $('#d-sel').innerHTML = ds_.length ? ds_.map(d => `<option value="${esc(d.id)}">${esc(d.nombre)}</option>`).join('') : '<option value="">— créala en «2. Centros» —</option>';
+  $('#d-sel').value = SEL.dist;
+  const frs = fronterasDe(SEL.dist);
+  $('#f-sel').innerHTML = `<option value="">Todos${frs.length ? ` (${frs.length})` : ''}</option>` + frs.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}</option>`).join('');
+  $('#f-sel').value = SEL.fr; $('#f-sel').disabled = !frs.length;
+  const n = centrosVis().length;
+  $('#d-info').textContent = ds_.length ? `${n} ${n === 1 ? 'centro' : 'centros'}` : '';
+}
+function cambiarSel() {
+  selValida(); renderSelRed(); renderCentros(); renderMisCentros(); renderCtBar();
+}
+$('#d-sel').onchange = e => { SEL.dist = e.target.value; SEL.fr = ''; cambiarSel(); };
+$('#f-sel').onchange = e => { SEL.fr = e.target.value; cambiarSel(); };
+let distEdit = null, frEdit = null, distDel = null, frDel = null;
+function renderRed() {
+  selValida(); renderSelRed();
+  const ds_ = red.distribuidoras.slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
+  $('#dist-list').innerHTML = ds_.length ? ds_.map(d => {
+    const nf = red.fronteras.filter(f => f.distId === d.id).length, nc = centros.filter(c => c.distId === d.id).length;
+    return `<div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" style="flex:1" data-dsel="${esc(d.id)}" aria-pressed="${d.id === SEL.dist}"><span><b>${esc(d.nombre)}</b><br><span class="small">${nf} ${nf === 1 ? 'punto frontera' : 'puntos frontera'} · ${nc} ${nc === 1 ? 'centro' : 'centros'}${d.codigo ? ' · ' + esc(d.codigo) : ''}</span></span></button>${RO ? '' : `<button type="button" data-dedit="${esc(d.id)}" title="Editar">Editar</button><button type="button" data-ddel="${esc(d.id)}">${distDel === d.id ? 'Confirmar' : 'Borrar'}</button>`}</div>`;
+  }).join('') : '<p class="note small">Todavía no hay distribuidoras. Pulsa «Nueva».</p>';
+  const d = distDe(SEL.dist);
+  $('#fr-title').textContent = d ? `Puntos frontera de ${d.nombre}` : 'Puntos frontera';
+  $('#fr-new').disabled = !d || RO; $('#dist-new').disabled = RO;
+  const frs = fronterasDe(SEL.dist);
+  $('#fr-out').innerHTML = !d ? '<p class="small mute">Crea o elige una distribuidora.</p>' : frs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Punto frontera</th><th>Código</th><th>Equipo de medida</th><th>Tensión</th><th>Centros</th><th></th></tr></thead><tbody>` +
+    frs.map(f => { const cts = centros.filter(c => c.fronteraId === f.id).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      return `<tr${f.id === SEL.fr ? ' class="sel"' : ''}><td><b>${esc(f.nombre)}</b>${f.notas ? `<br><span class="small mute">${esc(f.notas)}</span>` : ''}</td><td>${esc(f.codigo || '—')}</td><td>${esc(f.contador || '—')}</td><td>${esc(f.tension || '—')}</td>
+        <td class="small"><b>${cts.length}</b>${cts.length ? ': ' + cts.map(c => esc(c.nombre)).join(', ') : ' <span class="warn-t">ninguno</span>'}</td>
+        <td><div class="acts"><button type="button" data-fver="${esc(f.id)}">${f.id === SEL.fr ? 'Ver todos' : 'Ver solo este'}</button>${RO ? '' : `<button type="button" data-fedit="${esc(f.id)}">Editar y asignar centros</button><button type="button" data-fdel="${esc(f.id)}">${frDel === f.id ? 'Confirmar borrado' : 'Borrar'}</button>`}</div></td></tr>`; }).join('') + '</tbody></table></div>'
+    : '<p class="note small">Esta distribuidora no tiene puntos frontera. Pulsa «Nuevo punto frontera».</p>';
+}
+function openDistForm(d) {
+  distEdit = d ? d.id : null; $('#dist-form').hidden = false; $('#dist-err').textContent = '';
+  $('#dist-nombre').value = d?.nombre || ''; $('#dist-codigo').value = d?.codigo || ''; $('#dist-notas').value = d?.notas || ''; $('#dist-nombre').focus();
+}
+$('#dist-new').onclick = () => { if (!RO) openDistForm(null); };
+$('#dist-cancel').onclick = () => { $('#dist-form').hidden = true; };
+$('#dist-form').onsubmit = e => {
+  e.preventDefault(); if (RO) return;
+  const x = { nombre: $('#dist-nombre').value.trim(), codigo: $('#dist-codigo').value.trim(), notas: $('#dist-notas').value.trim() };
+  if (!x.nombre) return;
+  if (red.distribuidoras.some(d => d.id !== distEdit && d.nombre.toLowerCase() === x.nombre.toLowerCase())) { $('#dist-err').textContent = 'Ya existe una distribuidora con ese nombre.'; return; }
+  if (distEdit) Object.assign(distDe(distEdit), x);
+  else { const d = Object.assign({ id: nid('di') }, x); red.distribuidoras.push(d); SEL.dist = d.id; SEL.fr = ''; if (red.distribuidoras.length === 1) centros.forEach(c => { if (!c.distId) c.distId = d.id; }); }
+  $('#dist-form').hidden = true; saveCentros(); cambiarSel();
+};
+function openFrForm(f) {
+  frEdit = f ? f.id : null; $('#fr-form').hidden = false; $('#fr-err').textContent = '';
+  $('#fr-form-t').textContent = f ? `Editar punto frontera ${f.nombre}` : `Nuevo punto frontera de ${distDe(SEL.dist).nombre}`;
+  $('#fr-nombre').value = f?.nombre || ''; $('#fr-codigo').value = f?.codigo || ''; $('#fr-contador').value = f?.contador || ''; $('#fr-tension').value = f?.tension || ''; $('#fr-notas').value = f?.notas || '';
+  const cts = centros.filter(c => c.distId === SEL.dist || !distDe(c.distId)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  $('#fr-cts').innerHTML = cts.length ? cts.map(c => { const otro = c.fronteraId && c.fronteraId !== frEdit && frDe(c.fronteraId);
+    return `<label><input type="checkbox" value="${esc(c.id)}" ${f && c.fronteraId === f.id ? 'checked' : ''} style="width:20px;height:20px"> ${esc(c.nombre)} <span class="small mute">${esc(c.cnc)}${otro ? ' · ahora en ' + esc(otro.nombre) : ''}</span></label>`; }).join('')
+    : '<p class="small mute">No hay centros en esta distribuidora todavía: créalos abajo y vuelve a asignarlos.</p>';
+  $('#fr-nombre').focus(); $('#fr-form').scrollIntoView({ block: 'nearest' });
+}
+$('#fr-new').onclick = () => { if (!RO && distDe(SEL.dist)) openFrForm(null); };
+$('#fr-cancel').onclick = () => { $('#fr-form').hidden = true; };
+$('#fr-form').onsubmit = e => {
+  e.preventDefault(); if (RO) return;
+  const x = { nombre: $('#fr-nombre').value.trim(), codigo: $('#fr-codigo').value.trim(), contador: $('#fr-contador').value.trim().toUpperCase(), tension: $('#fr-tension').value.trim(), notas: $('#fr-notas').value.trim() };
+  if (!x.nombre) return;
+  if (red.fronteras.some(f => f.id !== frEdit && f.distId === SEL.dist && f.nombre.toLowerCase() === x.nombre.toLowerCase())) { $('#fr-err').textContent = 'Ya hay un punto frontera con ese nombre en esta distribuidora.'; return; }
+  let f;
+  if (frEdit) f = Object.assign(frDe(frEdit), x); else { f = Object.assign({ id: nid('fr'), distId: SEL.dist }, x); red.fronteras.push(f); }
+  const marcados = new Set([...$('#fr-cts').querySelectorAll('input:checked')].map(i => i.value));
+  for (const c of centros) {
+    if (marcados.has(c.id)) { c.fronteraId = f.id; c.distId = f.distId; }
+    else if (c.fronteraId === f.id) c.fronteraId = '';
+  }
+  $('#fr-form').hidden = true; saveCentros(); cambiarSel();
+};
+$('#red-box').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.dsel) { SEL.dist = b.dataset.dsel; SEL.fr = ''; distDel = null; cambiarSel(); }
+  else if (b.dataset.dedit) openDistForm(distDe(b.dataset.dedit));
+  else if (b.dataset.ddel) {
+    const id = b.dataset.ddel, nf = red.fronteras.filter(f => f.distId === id).length, nc = centros.filter(c => c.distId === id).length;
+    if (nf || nc) { distDel = null; renderRed(); $('#fr-out').insertAdjacentHTML('afterbegin', `<p class="note small">No se puede borrar: tiene ${nf} puntos frontera y ${nc} centros. Bórralos o pásalos a otra distribuidora antes.</p>`); return; }
+    if (distDel !== id) { distDel = id; return renderRed(); }
+    red.distribuidoras = red.distribuidoras.filter(d => d.id !== id); distDel = null; saveCentros(); cambiarSel();
+  }
+  else if (b.dataset.fver) { SEL.fr = SEL.fr === b.dataset.fver ? '' : b.dataset.fver; cambiarSel(); }
+  else if (b.dataset.fedit) openFrForm(frDe(b.dataset.fedit));
+  else if (b.dataset.fdel) {
+    const id = b.dataset.fdel;
+    if (frDel !== id) { frDel = id; return renderRed(); }
+    red.fronteras = red.fronteras.filter(f => f.id !== id); centros.forEach(c => { if (c.fronteraId === id) c.fronteraId = ''; }); frDel = null; if (SEL.fr === id) SEL.fr = ''; saveCentros(); cambiarSel();
+  }
+});
+function ctFormRed(c) {
+  const ds_ = red.distribuidoras.slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const dsel = c ? (c.distId || SEL.dist) : SEL.dist;
+  $('#ct-dist').innerHTML = (ds_.length ? '' : '<option value="">(sin distribuidoras)</option>') + ds_.map(d => `<option value="${esc(d.id)}">${esc(d.nombre)}</option>`).join('');
+  $('#ct-dist').value = dsel || '';
+  const fill = (fsel) => { const frs = fronterasDe($('#ct-dist').value); $('#ct-fr').innerHTML = '<option value="">(sin punto frontera)</option>' + frs.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}</option>`).join(''); $('#ct-fr').value = frs.some(f => f.id === fsel) ? fsel : ''; };
+  fill(c ? c.fronteraId : SEL.fr);
+  $('#ct-dist').onchange = () => fill('');
+}
 function renderCentros() {
   const out = $('#ct-out'); if (!out) return;
-  const sorted = centros.slice().sort((x, y) => x.nombre.localeCompare(y.nombre));
+  renderRed();
+  const sorted = centrosVis().sort((x, y) => x.nombre.localeCompare(y.nombre));
   const dupl = cnc => centros.filter(c => c.cnc === cnc).length > 1;
-  let h = sorted.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th>Concentrador</th><th>Supervisor</th><th class="n">kVA</th><th class="n">Salidas</th><th>Datos</th><th>Último análisis</th><th></th></tr></thead><tbody>` +
-    sorted.map(c => `<tr><td><b>${esc(c.nombre)}</b>${c.codigo ? `<br><span class="small mute">${esc(c.codigo)}</span>` : ''}${c.ubicacion ? `<br><span class="small mute">${esc(c.ubicacion)}</span>` : ''}</td>
+  const filaCt = c => `<tr><td><b>${esc(c.nombre)}</b>${c.codigo ? `<br><span class="small mute">${esc(c.codigo)}</span>` : ''}${c.ubicacion ? `<br><span class="small mute">${esc(c.ubicacion)}</span>` : ''}</td>
       <td>${esc(c.cnc)}${dupl(c.cnc) ? '<br><span class="warn-t">asignado a más de un centro</span>' : ''}</td><td>${c.sup ? esc(c.sup) : '<span class="mute">automático</span>'}</td>
       <td class="n">${esc(c.kva || '—')}</td><td class="n">${esc(c.salidas || '—')}</td><td class="small">${ctStatus(c)}</td>
       <td class="small">${c.resumen && c.resumen.fecha ? `${esc(c.resumen.fecha)} · ${c.resumen.contadores} contadores · desequilibrio ${f1(c.resumen.desequilibrio)} %` : ''}${c.resumen && c.resumen.perdidas_mes ? `<br>Pérdidas ${esc(fmtK(c.resumen.perdidas_mes))}: <b>${f1(c.resumen.perdidas_pct)} %</b>` : ''}${!c.resumen ? '<span class="mute">—</span>' : ''}</td>
-      <td><div class="acts">${(FH.names[c.id] && !FH.names[c.id].sesion) || agDir(c.carpeta || c.cnc) || knownCncs.has(c.cnc) || ftpList ? `<button type="button" data-ctload="${esc(c.cnc)}">Cargar datos</button>` : ''}<button type="button" data-mcpick2="${esc(c.id)}">${FH.names[c.id] ? 'Cambiar carpeta' : 'Seleccionar carpeta'}</button>${RO ? '' : `<button type="button" data-ctedit="${esc(c.id)}">Editar</button><button type="button" data-ctdel="${esc(c.id)}">${ctDel === c.id ? 'Confirmar borrado' : 'Borrar'}</button>`}</div></td></tr>`).join('') + '</tbody></table></div>'
+      <td><div class="acts">${(FH.names[c.id] && !FH.names[c.id].sesion) || agDir(c.carpeta || c.cnc) || knownCncs.has(c.cnc) || ftpList ? `<button type="button" data-ctload="${esc(c.cnc)}">Cargar datos</button>` : ''}<button type="button" data-mcpick2="${esc(c.id)}">${FH.names[c.id] ? 'Cambiar carpeta' : 'Seleccionar carpeta'}</button>${RO ? '' : `<button type="button" data-ctedit="${esc(c.id)}">Editar</button><button type="button" data-ctdel="${esc(c.id)}">${ctDel === c.id ? 'Confirmar borrado' : 'Borrar'}</button>`}</div></td></tr>`;
+  const grupos = gruposCentros(sorted);
+  let h = sorted.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th>Concentrador</th><th>Supervisor</th><th class="n">kVA</th><th class="n">Salidas</th><th>Datos</th><th>Último análisis</th><th></th></tr></thead><tbody>` +
+    grupos.map(g => (grupos.length > 1 || g.fr ? `<tr class="grp"><td colspan="8">${g.titulo}</td></tr>` : '') + g.cts.map(filaCt).join('')).join('') + '</tbody></table></div>'
+    : red.distribuidoras.length && centros.length ? `<p class="note">No hay centros en ${SEL.fr ? 'este punto frontera' : 'esta distribuidora'}. Pulsa «Nuevo centro» o asigna centros desde «Editar» del punto frontera.</p>`
     : '<p class="note">Todavía no hay centros. Pulsa «Nuevo centro», o abre la carpeta de datos en «Cargar datos» y crea los centros desde la lista de concentradores encontrados.</p>';
   const libres = [...knownCncs.keys()].filter(k => !ctOf(k)).sort();
   if (libres.length) h += `<h3 style="margin:22px 0 8px">Concentradores sin centro asignado (${libres.length})</h3><div class="scroll"><table class="stack"><thead><tr><th>Concentrador</th><th>Datos</th><th></th></tr></thead><tbody>` +
@@ -1611,7 +1814,7 @@ function openCtForm(c) {
   $('#ct-nombre').value = c?.nombre || ''; $('#ct-codigo').value = c?.codigo || ''; $('#ct-cnc').value = c?.cnc || '';
   $('#ct-sup').value = c?.sup || ''; $('#ct-kva').value = c?.kva || ''; $('#ct-sal').value = c?.salidas || ''; $('#ct-dir').value = c?.carpeta || '';
   $('#ct-ubi').value = c?.ubicacion || ''; $('#ct-notas').value = c?.notas || ''; $('#ct-err').textContent = '';
-  $('#ct-form').hidden = false; ctFormInfo(); $('#ct-nombre').focus();
+  ctFormRed(c); $('#ct-form').hidden = false; ctFormInfo(); $('#ct-nombre').focus();
 }
 function ctDirInfo() {
   const v = $('#ct-dir').value.trim(), cnc = $('#ct-cnc').value.trim().toUpperCase(), d = agDir(v || cnc);
@@ -1640,7 +1843,7 @@ $('#ct-detect').onclick = () => {
 $('#ct-form').onsubmit = e => {
   e.preventDefault();
   if (RO) return;
-  const x = { nombre: $('#ct-nombre').value.trim(), codigo: $('#ct-codigo').value.trim(), cnc: $('#ct-cnc').value.trim().toUpperCase(), sup: $('#ct-sup').value.trim().toUpperCase(), kva: $('#ct-kva').value.trim(), salidas: $('#ct-sal').value.trim(), ubicacion: $('#ct-ubi').value.trim(), notas: $('#ct-notas').value.trim(), carpeta: $('#ct-dir').value.trim() };
+  const x = { nombre: $('#ct-nombre').value.trim(), codigo: $('#ct-codigo').value.trim(), cnc: $('#ct-cnc').value.trim().toUpperCase(), sup: $('#ct-sup').value.trim().toUpperCase(), kva: $('#ct-kva').value.trim(), salidas: $('#ct-sal').value.trim(), ubicacion: $('#ct-ubi').value.trim(), notas: $('#ct-notas').value.trim(), carpeta: $('#ct-dir').value.trim(), distId: $('#ct-dist').value, fronteraId: $('#ct-fr').value };
   if (!x.nombre || !x.cnc) { $('#ct-err').textContent = 'Faltan el nombre y el concentrador.'; return; }
   const other = ctOf(x.cnc);
   if (other && other.id !== ctEdit) { $('#ct-err').textContent = `El concentrador ${x.cnc} ya es de «${other.nombre}».`; return; }
@@ -1669,7 +1872,7 @@ $('#ct-out').addEventListener('click', e => {
     else $('#prog').textContent = 'Abre primero la carpeta de datos con «Elegir carpeta».';
   }
 });
-$('#ct-export').onclick = () => saveFile('centros.json', JSON.stringify({ version: 1, centros }, null, 2), 'centros.json');
+$('#ct-export').onclick = () => saveFile('centros.json', JSON.stringify({ version: 1, centros, red }, null, 2), 'centros.json');
 $('#ct-import').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const n = mergeCentros(JSON.parse(await f.text())); $('#ct-out').insertAdjacentHTML('afterbegin', `<p class="note small">${n} centros importados.</p>`); }
@@ -1795,7 +1998,7 @@ async function ag(path, method, ms) {
 }
 async function agCheck(quiet) {
   if (!AG.clave) { AG.ok = false; renderAgent(); return false; }
-  try { AG.info = await (await ag('/api/info', 'GET', 4000)).json(); AG.ok = true; AG.err = ''; }
+  try { AG.info = await (await ag('/api/info', 'GET', 4000)).json(); AG.info.concentradores = lista(AG.info.concentradores); AG.ok = true; AG.err = ''; }
   catch (e) { AG.ok = false; AG.err = e.message; }
   renderAgent(); renderCentros(); if (!quiet) renderChecklist();
   return AG.ok;
@@ -1918,8 +2121,9 @@ function loadCentro(ct) {
 }
 function renderMisCentros() {
   const box = $('#mc-body'); if (!box) return;
-  if (!centros.length) { box.innerHTML = '<p class="small mute" style="margin:6px 0 0">Todavía no hay centros: créalos en «2. Centros» o elige abajo la carpeta general y créalos desde la lista de concentradores.</p>'; return; }
-  const filas = centros.slice().sort((x, y) => x.nombre.localeCompare(y.nombre)).map(c => {
+  const centrosL = centrosVis();
+  if (!centrosL.length) { box.innerHTML = '<p class="small mute" style="margin:6px 0 0">Todavía no hay centros: créalos en «2. Centros» o elige abajo la carpeta general y créalos desde la lista de concentradores.</p>'; return; }
+  const filas = centrosL.sort((x, y) => x.nombre.localeCompare(y.nombre)).map(c => {
     const loc = FH.names[c.id], d = agDir(c.carpeta || c.cnc), cur = c.cnc === cfg.cnc;
     const origen = loc ? `<span class="small">Carpeta del PC:</span> <code>${esc(loc.nombre)}</code>${loc.sesion ? ' <span class="small mute">(se pide cada vez)</span>' : ''}${loc.ultima ? `<br><span class="small mute">leída ${fmtIso(loc.ultima)} · ${loc.archivos} archivos</span>` : ''}`
       : d ? `<span class="small">Agente:</span> <code>${esc(d.cnc)}</code><br><span class="small mute">${d.archivos} archivos${d.ultima ? ' · último ' + fmtIso(d.ultima) : ''}</span>`
@@ -1928,7 +2132,7 @@ function renderMisCentros() {
     return `<tr${cur ? ' class="sel"' : ''}><td><b>${esc(c.nombre)}</b>${c.codigo ? `<br><span class="small mute">${esc(c.codigo)}</span>` : ''}</td><td>${esc(c.cnc)}</td><td>${origen}</td>
       <td><div class="acts">${puede ? `<button type="button" class="${cur ? '' : 'pri'}" data-mcload="${esc(c.id)}">${cur ? 'Volver a cargar' : 'Cargar'}</button>` : ''}<button type="button" class="${puede ? '' : 'pri'}" data-mcpick="${esc(c.id)}">${loc ? 'Cambiar carpeta' : 'Seleccionar carpeta'}</button>${loc ? `<button type="button" data-mcforget="${esc(c.id)}" title="Olvidar la carpeta elegida">Olvidar</button>` : ''}${d ? `<button type="button" data-agopen="${esc(d.cnc)}">Abrir carpeta del agente</button>` : ''}</div></td></tr>`;
   }).join('');
-  box.innerHTML = `<p class="small mute" style="margin:6px 0 10px">Pulsa «Seleccionar carpeta» y elige la carpeta de ese centro en tu PC (por ejemplo <code>…\\datos\\${esc(centros[0].cnc)}</code>). ${FH.api ? 'El navegador la recuerda: después basta con «Cargar».' : 'Este navegador no puede recordarla: usa Chrome o Edge para no tener que elegirla cada vez.'}</p>
+  box.innerHTML = `<p class="small mute" style="margin:6px 0 10px">Pulsa «Seleccionar carpeta» y elige la carpeta de ese centro en tu PC (por ejemplo <code>…\\datos\\${esc(centrosL[0].cnc)}</code>). ${FH.api ? 'El navegador la recuerda: después basta con «Cargar».' : 'Este navegador no puede recordarla: usa Chrome o Edge para no tener que elegirla cada vez.'}</p>
     <div class="scroll"><table class="stack"><thead><tr><th>Centro</th><th>Concentrador</th><th>Carpeta</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`;
 }
 $('#mc-box').addEventListener('click', e => {
@@ -1980,9 +2184,9 @@ async function verCentro(cnc) {
   renderCtBar();
 }
 function ctBarList() {
-  const l = centros.slice().sort((x, y) => x.nombre.localeCompare(y.nombre)).map(c => ({ cnc: c.cnc, nombre: c.nombre, ct: c }));
+  const l = centrosVis().sort((x, y) => x.nombre.localeCompare(y.nombre)).map(c => ({ cnc: c.cnc, nombre: c.nombre, ct: c }));
   if (cfg.cnc && !l.some(x => x.cnc === cfg.cnc)) l.unshift({ cnc: cfg.cnc, nombre: cfg.cnc, ct: null });
-  for (const k of [...memoria.keys(), ...PAQ.local.keys(), ...PAQ.gh.keys()]) if (!l.some(x => x.cnc === k)) l.push({ cnc: k, nombre: k, ct: null });
+  for (const k of [...memoria.keys(), ...PAQ.local.keys(), ...PAQ.gh.keys()]) if (!l.some(x => x.cnc === k) && (!ctOf(k) || !red.distribuidoras.length)) l.push({ cnc: k, nombre: k, ct: null });
   return l;
 }
 function renderCtBar() {
@@ -2107,7 +2311,7 @@ async function agentList() {
   if (!(await agCheck(true))) { location.hash = 'datos'; return; }
   location.hash = 'datos';
   const list = await Promise.all((AG.info.concentradores || []).map(async c => {
-    try { const j = await (await ag('/api/archivos?cnc=' + encodeURIComponent(c.cnc))).json(); const g = groupByCnc(j.archivos.map(f => c.cnc + '_' + baseName(f.nombre).replace(new RegExp('^' + c.cnc + '_?', 'i'), ''))); return Object.assign(g.list[0] || { first: '', last: '', reps: {} }, { cnc: c.cnc, files: j.archivos.map(f => f.nombre) }); }
+    try { const j = await (await ag('/api/archivos?cnc=' + encodeURIComponent(c.cnc))).json(); const g = groupByCnc(lista(j.archivos).map(f => c.cnc + '_' + baseName(f.nombre).replace(new RegExp('^' + c.cnc + '_?', 'i'), ''))); return Object.assign(g.list[0] || { first: '', last: '', reps: {} }, { cnc: c.cnc, files: lista(j.archivos).map(f => f.nombre) }); }
     catch (e) { return { cnc: c.cnc, files: [], first: '', last: '', reps: {} }; }
   }));
   renderCtPick({ list: list.sort((x, y) => x.cnc.localeCompare(y.cnc)), loose: [] }, 'agente');
@@ -2125,9 +2329,9 @@ async function loadFromAgent(cnc, carpeta) {
     let j;
     try { j = await (await ag('/api/archivos?cnc=' + encodeURIComponent(carpeta))).json(); }
     catch (e) { throw new Error(`No encuentro la carpeta «${carpeta}» en el agente (${AG.info ? AG.info.carpeta : ''}). Revisa la carpeta del centro en «2. Centros».`); }
-    if (!j.archivos.length) throw new Error(`La carpeta «${carpeta}» está vacía.`);
+    if (!lista(j.archivos).length) throw new Error(`La carpeta «${carpeta}» está vacía.`);
     const mk = (f, pre) => ({ name: pre + f.nombre, text: async () => bytesToText(new Uint8Array(await (await ag(`/api/archivo?cnc=${encodeURIComponent(pre ? '_comunes' : carpeta)}&nombre=${encodeURIComponent(f.nombre)}`, 'GET', 60000)).arrayBuffer())) });
-    const items = j.archivos.map(f => mk(f, '')).concat((j.comunes || []).map(f => mk(f, '_comunes/')));
+    const items = lista(j.archivos).map(f => mk(f, '')).concat(lista(j.comunes).map(f => mk(f, '_comunes/')));
     // los archivos sin el número delante (tablas, etc.) se tratan como del centro
     items.forEach(it => { if (!cncFromName(it.name)) it.name = it.name.replace(/(^|\/)([^/]+)$/, `$1${cnc}__$2`); });
     await chooseCnc(items, cnc);
@@ -2154,7 +2358,7 @@ async function agentDiag() {
     for (;;) {
       await new Promise(res => setTimeout(res, 800));
       t = await (await ag('/api/tarea')).json();
-      const ds = (t.lineas || []).filter(l => / DIAG /.test(l));
+      const ds = lista(t.lineas).filter(l => / DIAG /.test(l));
       if (ds.length !== vistos) { vistos = ds.length; const last = ds[ds.length - 1].replace(/^.*? DIAG \S+\s+/, ''); const k = diagStep(last.split(' · ')[0]); DIAG_STEPS.forEach(([x]) => { if (DIAG_STEPS.findIndex(s => s[0] === x) < DIAG_STEPS.findIndex(s => s[0] === k)) job.step(x, $(`#job-steps li[data-k="${x}"]`).classList.contains('fail') ? 'fail' : 'done'); }); job.step(k, 'run'); job.bar(vistos, 16, last); }
       if (t.estado !== 'en_curso') break;
     }
@@ -2164,8 +2368,8 @@ async function agentDiag() {
     for (const p of d.pasos || []) { const k = diagStep(p.paso), v = p.estado === 'fallo' ? 2 : p.estado === 'aviso' ? 1 : 0; peor[k] = Math.max(peor[k] ?? 0, v); }
     DIAG_STEPS.forEach(([k]) => job.step(k, peor[k] === undefined ? '' : peor[k] === 2 ? 'fail' : 'done', peor[k] === undefined ? 'no se ha podido probar' : peor[k] === 2 ? 'mal' : peor[k] === 1 ? 'con avisos' : 'bien'));
     const ic = { ok: '<b class="ok">✓</b>', aviso: '<b class="w">!</b>', fallo: '<b class="w">✗</b>' };
-    const li = (d.pasos || []).map(p => `${ic[p.estado] || ''} <b>${esc(p.paso)}</b>: ${esc(p.detalle)}${p.consejo ? `<br><span class="${p.estado === 'ok' ? 'mute' : 'w'}">→ ${esc(p.consejo)}</span>` : ''}`);
-    const malos = (d.pasos || []).filter(p => p.estado === 'fallo').length;
+    const li = lista(d.pasos).map(p => `${ic[p.estado] || ''} <b>${esc(p.paso)}</b>: ${esc(p.detalle)}${p.consejo ? `<br><span class="${p.estado === 'ok' ? 'mute' : 'w'}">→ ${esc(p.consejo)}</span>` : ''}`);
+    const malos = lista(d.pasos).filter(p => p.estado === 'fallo').length;
     job.active = false;
     $('#job').className = 'job ' + (malos ? 'warn' : 'ok');
     $('#job-t').textContent = malos ? `Configuración del FTP: ${malos} ${malos === 1 ? 'problema' : 'problemas'}` : 'Configuración del FTP correcta';
@@ -3020,7 +3224,7 @@ async function ghFlush() {
       // Se parte siempre de la última versión del repositorio y se aplican encima los cambios propios
       const cur = await ghRead(), d = cur.data;
       d.version = 1; d.cnc = d.cnc || {};
-      if (ghPending.centros) d.centros = centros;
+      if (ghPending.centros) { d.centros = centros; d.red = red; }
       for (const c of ghPending.cnc) d.cnc[c] = Object.assign({}, sharedCnc[c], { actualizado: new Date().toISOString(), por: GH.login });
       d.actualizado = new Date().toISOString(); d.por = GH.login;
       try {
@@ -3051,7 +3255,7 @@ async function ghLogin(token, keep, silent, cuenta) {
     ghStore.set({ token, keep: !!keep, cuenta: cuenta || null }, keep);
     REMOTE = 'gh'; RO = !GH.admin;
     const st = await ghRead();
-    centros = Array.isArray(st.data.centros) ? st.data.centros : []; sharedCnc = st.data.cnc || {};
+    centros = Array.isArray(st.data.centros) ? st.data.centros : []; sharedCnc = st.data.cnc || {}; red = normRed(st.data.red); asegurarRed();
     document.body.classList.remove('gh-wait'); $('#gh-login').hidden = true;
     document.body.classList.add('srv'); document.body.classList.toggle('ro', RO);
     $('#ftp-box').hidden = true; $('#acct').hidden = false; $('#acct-pass').hidden = true;
@@ -3111,7 +3315,7 @@ async function srvInit() {
   $('#acct-pass').onclick = () => openPass(false);
   try {
     const st = await api('GET', '/api/estado');
-    centros = Array.isArray(st.centros) ? st.centros : []; sharedCnc = st.cnc || {};
+    centros = Array.isArray(st.centros) ? st.centros : []; sharedCnc = st.cnc || {}; red = normRed(st.red); asegurarRed();
     renderCentros(); renderChecklist();
   } catch (e) { srvMsg('No se pudieron leer los datos compartidos: ' + e.message, true); }
   if (SRV.debe_cambiar) openPass(true);
@@ -3184,6 +3388,7 @@ $('#usr-out').addEventListener('change', async e => {
   loadUsers();
 });
 
+asegurarRed();
 renderCentros();
 renderChecklist();
 agCheck(true).then(() => renderChecklist());
