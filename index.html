@@ -571,6 +571,7 @@ function rowFromAttrs(a) {
 function parseReportXML(text, fileName) {
   const out = { file: fileName, report: '', cncs: new Set(), rows: [], meterAttrs: {}, topo: {}, macMap: {}, energy: [], errors: [] };
   let curE = null; // cierre S04/S05 abierto (sus <Value> van dentro)
+  let cur26 = null, id26 = ''; // S26: lectura instantánea con <DataId>/<DataValue> como elementos hijos
   const tagRe = /<(\/?)([A-Za-z_][\w.-]*)([^>]*?)(\/?)>/g;
   const attRe = /([\w.-]+)\s*=\s*"([^"]*)"/g;
   let cnc = '', cnt = '', m;
@@ -578,6 +579,11 @@ function parseReportXML(text, fileName) {
     const close = m[1] === '/', name = m[2], self = m[4] === '/';
     if (close) {
       if (name === 'S04' || name === 'S05') curE = null;
+      if (name === 'S26' && cur26) {
+        const r = rowFromAttrs(cur26); r.meter = cnt; r.cnc = cnc;
+        if (cnt && !isNaN(r.t)) out.rows.push(r);
+        cur26 = null; id26 = '';
+      }
       if (name === 'Cnt') cnt = '';
       else if (name === 'Cnc') cnc = '';
       continue;
@@ -597,6 +603,12 @@ function parseReportXML(text, fileName) {
     }
     if (isTopo && /^mac/.test(name)) continue; // macSNA, macListActiveConn, macListSwitchTable...
     if (name === 'Cnt') { cnt = a.Id || ''; if (isTopo && hasTopoKeys(a)) addTopo(out, cnt, a); if (self) cnt = ''; continue; }
+    if (name === 'S26' && !self) { if (!out.report) out.report = 'S26'; cur26 = Object.assign({}, a); id26 = ''; continue; }
+    if (cur26 && (name === 'DataId' || name === 'DataValue')) { // <DataId>L1v</DataId><DataValue>236</DataValue>
+      const e = text.indexOf('<', tagRe.lastIndex), v = text.slice(tagRe.lastIndex, e < 0 ? text.length : e).trim();
+      if (name === 'DataId') id26 = v; else if (id26) { cur26[id26] = v; id26 = ''; }
+      continue;
+    }
     if (isTopo) { if (!out.report) out.report = 'S11'; if (hasTopoKeys(a)) addTopo(out, cnt || topoIdFrom(a), a); continue; }
     if (curE && cnt && name !== 'Cnt') { // <Value AIa=… AEa=… AIi=…/> dentro de S04/S05
       const e = energyRec(Object.assign({}, curE.a, a), curE.rep, cnt); if (e) out.energy.push(e); continue;
@@ -2331,8 +2343,8 @@ function dataStatus() {
   const pc = known.length ? withV.length / known.length : 0;
   add('s14cnt', 'Tensión de los contadores (S14)', pc >= 0.9 ? 'ok' : withV.length ? 'par' : 'no', `${withV.length} de ${known.length} contadores con 48 lecturas o más (${Math.round(pc * 100)} %).`, 'Cada contador necesita su propia serie de tensión para saber su fase.', PROC.s14cnt,
     noV.length ? `<details><summary class="small">Sin lecturas suficientes (${noV.length})</summary><p class="small">${noV.slice(0, 300).map(esc).join(', ')}</p></details>` : '');
-  let withI = 0; for (const id of withV) { const o = ds.meters.get(id); if (o && (o.iN[0] + o.iN[1] + o.iN[2] || o.aiDays.size || o.pN)) withI++; }
-  add('corr', 'Carga de los contadores (corriente S14 o energía S02)', withV.length && withI / withV.length >= 0.9 ? 'ok' : withI ? 'par' : 'no', `${withI} contadores con corriente o energía.`, 'Necesaria para proponer cambios de fase que equilibren la carga.', PROC.corr);
+  let withI = 0; for (const id of known) { const o = ds.meters.get(id); if (o && (o.iN[0] + o.iN[1] + o.iN[2] || o.aiDays.size || o.pN)) withI++; }
+  add('corr', 'Carga de los contadores (corriente S14 o energía S02)', known.length && withI / known.length >= 0.9 ? 'ok' : withI ? 'par' : 'no', `${withI} de ${known.length} contadores con corriente o energía.`, 'Necesaria para proponer cambios de fase que equilibren la carga.', PROC.corr);
   add('kva', 'Potencia del trafo (kVA)', +ctr?.kva > 0 ? 'ok' : 'no', +ctr?.kva > 0 ? `${ctr.kva} kVA → ${f1(ctr.kva * 1000 / (Math.sqrt(3) * 400))} A nominales por fase` : 'No está indicada en el centro.', 'Para calcular el % de carga de cada fase.', PROC.kva);
   add('tabla', 'Tabla de contadores (MAC, estado)', topo && topo.info.size ? 'ok' : 'opt', topo && topo.info.size ? `${topo.info.size} contadores en la tabla.` : 'Opcional.', 'Une la topología con los contadores, da el estado y el % de comunicación y detecta el supervisor.', PROC.tabla);
   add('s11', 'Topología PRIME (S11)', topo && topo.resolved ? (topo.mapped ? 'ok' : 'par') : 'opt', topo && topo.resolved ? `${topo.nodes.size} nodos${topo.mapped ? '' : ', sin relación con los contadores (falta la tabla)'}.` : 'Opcional.', 'Propone las salidas, da fase orientativa a contadores sin lecturas y muestra los lejanos.', PROC.s11);
