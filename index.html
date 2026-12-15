@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="1.22.0">
+<meta name="version" content="1.22.1">
 <title>Fases y salidas BT</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="claude:search" content="Aplicación para identificar en qué fase está cada contador de un centro de transformación con telegestión PRIME, a partir de los informes de tensión del concentrador y del supervisor. Lee una carpeta de informes XML o CSV, muestra el árbol concentrador, supervisor y contadores por fase, sugiere cambios para equilibrar las fases y permite asignar cada contador a su salida de baja tensión. Estilo panel de control.">
@@ -105,7 +105,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 </style>
 <section id="gh-login" hidden><div class="glbox">
   <div class="row" style="gap:6px"><i style="width:28px;height:8px;background:var(--L1)"></i><i style="width:28px;height:8px;background:var(--L2)"></i><i style="width:28px;height:8px;background:var(--L3)"></i></div>
-  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.22.0</span></h1>
+  <h1>Fases y salidas BT <span class="app-version small mute" style="font-weight:600">v1.22.1</span></h1>
   <form id="gh-form" autocomplete="on">
     <label>Usuario<input type="text" id="gh-user" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label>Contraseña<input type="password" id="gh-pass" required autocomplete="current-password"></label>
@@ -125,7 +125,7 @@ body.gh-wait>*:not(#gh-login):not(dialog):not(style):not(script){display:none!im
 <div class="acct" id="acct" hidden><div class="wrap"><span id="srv-msg" class="small" aria-live="polite"></span><span id="acct-name"></span><button type="button" id="acct-pass">Cambiar contraseña</button><button type="button" id="acct-out">Salir</button></div></div>
 <header class="top band"><div class="wrap">
   <div>
-    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.22.0</span></h1>
+    <h1>Fases y salidas de baja tensión <span class="app-version" style="font:600 14px Inter,system-ui,sans-serif;color:var(--mute);vertical-align:middle">v1.22.1</span></h1>
     <p class="mute" style="margin:6px 0 0">Identifica la fase de cada contador comparando su tensión con la del supervisor del trafo.</p>
     <div class="strip">
       <div><span>Concentrador</span><b id="s-cnc">—</b></div>
@@ -176,8 +176,8 @@ tr.sel td{background:rgba(200,30,30,.06)}
       <div class="scroll"><table class="stack">
         <thead><tr><th>Informe</th><th>A quién</th><th>Periodicidad</th><th>Para qué</th></tr></thead>
         <tbody>
-          <tr><td><b>S14</b> tensiones y corrientes</td><td>Todos los contadores y el supervisor</td><td>Una petición diaria del día anterior, durante 14 días (mínimo 7). Registro horario o cuartohorario.</td><td>Asignar la fase. Es el dato principal: lo registra el contador con su hora, así que todas las series están alineadas.</td></tr>
-          <tr><td><b>S26</b> instantáneo (L1v)</td><td>Todos, solo si no tienen perfil S14</td><td>Cada 15–30 min durante 5–7 días seguidos.</td><td>Alternativa al S14. Lecturas no simultáneas: hace falta más tiempo de datos.</td></tr>
+          <tr><td><b>S14</b> tensiones y corrientes</td><td>Solo el supervisor</td><td>Una petición diaria del día anterior, durante 14 días (mínimo 7). Registro horario o cuartohorario.</td><td>Asignar la fase. Es el dato principal: lo registra el contador con su hora, así que todas las series están alineadas.</td></tr>
+          <tr><td><b>S26</b> instantáneo (L1v)</td><td>Todos los contadores</td><td>Cada 30 min durante 5–7 días seguidos.</td><td>Es el dato de tensión de los contadores (no guardan perfil S14). Lecturas no simultáneas: hace falta más tiempo de datos.</td></tr>
           <tr><td><b>S02</b> curva de carga horaria</td><td>Todos los contadores</td><td>Diaria, los mismos días que el S14.</td><td>Carga de cada contador (kWh/día) si el S14 no trae corriente.</td></tr>
           <tr><td><b>S11</b> topología PRIME</td><td>Concentrador</td><td>Una vez, y otra si cambia la red. Mejor en horas de poca carga, con la red estable.</td><td>Ramas y switches de la red PLC: propone las salidas, da una fase orientativa a contadores sin lecturas y muestra los contadores lejanos. También vale la tabla de topología de la web del concentrador exportada como CSV (<code>contador;padre;nivel;snr</code>).</td></tr>
           <tr><td><b>Relación MAC–contador</b></td><td>Concentrador</td><td>Una vez.</td><td>El S11 identifica los nodos por MAC PLC. Para unirlos a los contadores vale la tabla de contadores de la web del concentrador copiada a un .txt (columnas Identificador, MAC, Estado, Tiempo act.…), un CSV <code>contador;mac</code> o un S06 que incluya la MAC. La tabla además aporta el estado y el % de comunicación de cada contador.</td></tr>
@@ -342,7 +342,7 @@ tr.sel td{background:rgba(200,30,30,.06)}
     <label>Supervisor (contador trifásico de cabecera)<select id="o-sup"></select><span id="sup-why" class="small" style="font-weight:400"></span></label>
     <label>Medida de carga<select id="o-mode"><option value="auto">Automática</option><option value="i">Corriente media (A) · S14</option><option value="ai">Energía (kWh/día) · S02</option><option value="pimp">Potencia media (kW) · S26</option></select></label>
     <label>Días a cargar (según la fecha del nombre)<input type="number" id="o-days" value="14" min="0" max="400"><span class="small" style="font-weight:400">0 = todos. S11 y tablas sin fecha se cargan siempre.</span></label>
-    <label>Agrupar lecturas cada<select id="o-bucket"><option value="15">15 min (S14)</option><option value="30">30 min (S26)</option><option value="60">60 min (S01 horario)</option></select></label>
+    <label>Agrupar lecturas cada<select id="o-bucket"><option value="15">15 min (S14)</option><option value="30">30 min (S26, recomendado)</option><option value="60">60 min (S01 horario)</option></select></label>
   </div>
   <fieldset class="meth"><legend>Métodos de identificación</legend>
     <label><input type="checkbox" id="m-V" checked><span><b>V · Tensión frente al supervisor</b><br><span class="small mute">Necesita tensión de contadores y del supervisor (S14 o S26).</span></span></label>
@@ -525,7 +525,7 @@ footer{border-top:1px solid var(--line)}
 <label class="small">Repite la nueva<input type="password" id="pw-new2" required minlength="10" autocomplete="new-password" style="width:100%"></label></div>
 <p class="small" id="pw-err" style="color:var(--red)"></p><div class="row"><button class="pri" type="submit">Guardar</button><button type="button" id="pw-cancel">Cancelar</button></div></form></dialog>
 <dialog id="dlg"><h3 id="dlg-t">Copiar</h3><p class="small mute" id="dlg-p"></p><textarea id="dlg-x" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="dlg-copy" type="button">Copiar</button><button id="dlg-close" type="button">Cerrar</button></div></dialog>
-<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.22.0</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
+<footer class="band small mute"><div class="wrap"><b>Fases y salidas BT <span class="app-version">v1.22.1</span></b> · V: a cada lectura se le resta la tensión media de las tres fases del supervisor y se correlaciona lo que queda con cada fase. I: se busca, contador a contador, la fase que más reduce la diferencia entre la corriente del supervisor y la suma de los contadores. G: agrupación k-medias de las tensiones sin modo común, en tres grupos. Verifica en campo los contadores de confianza baja o «revisar» antes de mover nada.</div></footer>
 
 <script>
 // ===== Núcleo de cálculo (sin DOM) =====
@@ -1502,7 +1502,7 @@ function parseFacturacion(sheets) {
 </script>
 <script>
 {
-const APP_VERSION = '1.22.0';
+const APP_VERSION = '1.22.1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = x => (Math.round(x * 10) / 10).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -1776,6 +1776,8 @@ function rebuild() {
   if (!cfg.bucketManual) {
     const n01 = parsed.filter(p => p.report === 'S01').length, n14 = parsed.filter(p => p.report === 'S14' || p.report === 'S26').length;
     if (n01 > n14 && n01 >= 3) $('#o-bucket').value = '60';
+    const n26 = parsed.filter(p => p.report === 'S26').length;
+    if (n26 >= 3 && n26 >= n01 && n26 > parsed.filter(p => p.report === 'S14').length) $('#o-bucket').value = '30';
   }
   cfg.bucket = +$('#o-bucket').value || 15;
   ds = buildDataset(parsed, cfg.bucket);
@@ -2321,7 +2323,7 @@ const PROC = {
   tabla: ['En la web del concentrador, abre la tabla de contadores (Identificador, MAC, Estado…) y expórtala o cópiala a un archivo de texto.', 'Guárdalo en la carpeta del centro con el número del concentrador delante, por ejemplo <code>CIR4621449037_tabla.csv</code>.', 'Vuelve a elegir la carpeta en «3. Cargar datos».'],
   s11: ['Pide al concentrador el informe <b>S11</b> (topología PRIME), una vez, en un momento de red estable.', 'Si el concentrador lo deja en el FTP, el agente lo descargará solo; si no, guárdalo en la carpeta del centro con el número del concentrador delante.', 'Vuelve a elegir la carpeta en «3. Cargar datos».'],
   s14sup: ['Pide el informe <b>S14</b> (tensiones y corrientes) del <b>supervisor</b>: un informe por día del día anterior, durante 14 días (mínimo 7).', 'Comprueba en la web del concentrador que el supervisor registra L1v, L2v y L3v (y L1i, L2i, L3i para la carga). Si no, actívalo en su perfil de calidad.', 'Con el agente activo, los S14 llegan solos al FTP y a la carpeta del centro. Después vuelve a elegir la carpeta.'],
-  s14cnt: ['Pide el <b>S14 de todos los contadores</b> (no solo del supervisor), con la misma periodicidad: diario, 7–14 días.', 'Los contadores de la lista «Sin lecturas» no aparecen en ningún S14: revisa en la tabla del concentrador si están en estado A y si tienen activado el registro de tensión.', 'Si alguno no guarda perfil de tensión, usa el <b>S26</b> con L1v cada 15–30 min durante 5–7 días como alternativa.'],
+  s14cnt: ['Crea en el concentrador una tarea periódica de <b>S26 (L1v, tensión instantánea) de todos los contadores</b> cada <b>30 min</b>, con envío al FTP. Los contadores no guardan perfil de tensión (S14), por eso se usa el S26.', 'Cada fichero S26 trae <b>una sola lectura por contador</b>: con una petición cada 30 min se llega a 48 lecturas en 24 h. Para fiarse de la fase conviene dejar la tarea <b>5–7 días</b>.', 'Después pulsa «Descargar ahora del FTP» y «Volver a cargar desde el agente». Los contadores que sigan sin lecturas aparecen en la lista «Sin lecturas»: revisa en la tabla del concentrador si están en estado A y responden.'],
   corr: ['Para la carga de cada contador hace falta la corriente <b>L1i</b> en su S14, o la curva horaria <b>S02</b> (energía).', 'Pide el S02 diario de todos los contadores los mismos días que el S14 y déjalo en la carpeta del centro.'],
   s05: ['Pide al concentrador el <b>S05</b> (cierre diario) de <b>todos los contadores y del supervisor</b>, diario, al menos 14 días.', 'Si el concentrador lo deja en el FTP, el agente lo descarga solo con los demás informes; después pulsa «Volver a cargar».'],
   s04: ['Pide el <b>S04</b> (cierre mensual) de todos los contadores y del supervisor, una vez al mes.', 'Sin S04 la aplicación calcula los meses sumando los S05 disponibles.'],
@@ -2341,7 +2343,10 @@ function dataStatus() {
   const withV = [], noV = [];
   for (const id of known) { const o = ds.meters.get(id); let n = 0; if (o) for (const b of o.s.values()) if (!isNaN(b.v[0]) || !isNaN(b.v[1]) || !isNaN(b.v[2])) n++; (n >= 48 ? withV : noV).push(id); }
   const pc = known.length ? withV.length / known.length : 0;
-  add('s14cnt', 'Tensión de los contadores (S14)', pc >= 0.9 ? 'ok' : withV.length ? 'par' : 'no', `${withV.length} de ${known.length} contadores con 48 lecturas o más (${Math.round(pc * 100)} %).`, 'Cada contador necesita su propia serie de tensión para saber su fase.', PROC.s14cnt,
+  const nS26 = parsed.filter(p => p.report === 'S26').length;
+  const nLect = known.map(id => { const o = ds.meters.get(id); let n = 0; if (o) for (const b of o.s.values()) if (!isNaN(b.v[0]) || !isNaN(b.v[1]) || !isNaN(b.v[2])) n++; return n; }).sort((a, b) => a - b);
+  const mediana = nLect.length ? nLect[Math.floor(nLect.length / 2)] : 0;
+  add('s14cnt', 'Tensión de los contadores (S26)', pc >= 0.9 ? 'ok' : withV.length || mediana ? 'par' : 'no', `${withV.length} de ${known.length} contadores con 48 lecturas o más (${Math.round(pc * 100)} %). Archivos S26 cargados: ${nS26}; lecturas por contador (mediana): ${mediana} de 48.`, 'Cada contador necesita su propia serie de tensión para saber su fase. Se toma del S26 (una lectura por contador cada 30 min).', PROC.s14cnt,
     noV.length ? `<details><summary class="small">Sin lecturas suficientes (${noV.length})</summary><p class="small">${noV.slice(0, 300).map(esc).join(', ')}</p></details>` : '');
   let withI = 0; for (const id of known) { const o = ds.meters.get(id); if (o && (o.iN[0] + o.iN[1] + o.iN[2] || o.aiDays.size || o.pN)) withI++; }
   add('corr', 'Carga de los contadores (corriente S14 o energía S02)', known.length && withI / known.length >= 0.9 ? 'ok' : withI ? 'par' : 'no', `${withI} de ${known.length} contadores con corriente o energía.`, 'Necesaria para proponer cambios de fase que equilibren la carga.', PROC.corr);
@@ -2365,7 +2370,7 @@ const ACTS = {
   sup: () => [['Elegir supervisor', 'sup-pick'], ...(RO ? [] : [['Asignarlo en el centro', 'ct-edit']]), ['Añadir tabla de contadores', 'add-files']],
   s14sup: () => [...agUp(), ['Añadir archivos S14', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
   isup: () => [...agUp(), ['Añadir archivos S14', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir']],
-  s14cnt: () => [...agUp(), ['Añadir archivos S14 o S26', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
+  s14cnt: () => [...agUp(), ['Añadir archivos S26', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir'], ...(desk ? [['Actualizar desde la carpeta local', 'local-dir']] : [])],
   corr: () => [...agUp(), ['Añadir archivos S14 o S02', 'add-files'], [AG.ok ? 'Volver a cargar desde el agente' : 'Volver a leer la carpeta', 'pick-dir']],
   kva: () => RO ? [] : [['Indicar los kVA en el centro', 'ct-edit']],
   tabla: () => [['Añadir tabla de contadores', 'add-files']],
